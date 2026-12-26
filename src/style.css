@@ -5,12 +5,6 @@
   font-display: swap;
 }
 @font-face {
-  font-family: DM;
-  src: url('@fontsource/dm-serif-display/files/dm-serif-display-latin-400-italic.woff2');
-  font-style: italic;
-  font-display: swap;
-}
-@font-face {
   font-family: Arabic;
   src: url('@fontsource-variable/noto-sans-arabic/files/noto-sans-arabic-arabic-wght-normal.woff2');
   font-weight: 100 900;
@@ -23,6 +17,9 @@
   --muted: #52617b;
   --line: #dce4f0;
   --paper: #f6f9fe;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+  caret-color: var(--blue);
   color: var(--navy);
   font:
     15px/1.55 Manrope,
@@ -41,6 +38,17 @@ h2,
 h3,
 p {
   margin: 0;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+::selection {
+  background: color-mix(in srgb, var(--blue) 26%, transparent);
 }
 #root {
   min-height: 100svh;
@@ -76,14 +84,14 @@ button {
     background-color 0.18s,
     border-color 0.18s,
     box-shadow 0.18s,
-    transform 0.18s;
+    transform 0.16s var(--ease-out);
 }
 button:disabled {
   cursor: default;
 }
 button:active:not(:disabled),
-.primary:active {
-  transform: scale(0.985);
+a.sos:active {
+  transform: scale(0.97);
 }
 svg {
   width: 19px;
@@ -138,7 +146,7 @@ footer,
   gap: 9px;
   font-weight: 800;
   font-size: 26px;
-  letter-spacing: -1.3px;
+  letter-spacing: -0.04em;
   line-height: 1;
 }
 .logo img {
@@ -225,25 +233,9 @@ nav a[aria-current]:after {
 }
 h1 {
   font-weight: 800;
-  letter-spacing: -0.064em;
+  letter-spacing: -0.04em;
   font-size: clamp(49px, 5vw, 77px);
   line-height: 1.14;
-}
-em {
-  font-family: DM, Georgia, serif;
-  letter-spacing: -0.044em;
-  font-weight: 400;
-  color: var(--blue);
-  position: relative;
-  display: inline-block;
-}
-em svg {
-  position: absolute;
-  bottom: -5px;
-  left: 5%;
-  width: 95%;
-  height: 13px;
-  fill: #3bbcaa;
 }
 .intro p {
   font-size: clamp(16px, 1.25vw, 19px);
@@ -271,18 +263,38 @@ dialog {
   padding: 13px 25px 23px;
 }
 .modes {
+  --gap: 5px;
+  --foot: 12px;
+  --round: 13px;
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-  padding-bottom: 12px;
+  gap: var(--gap);
+  padding-bottom: var(--foot);
   margin-bottom: 17px;
   border-bottom: 1px solid #e7ebf3;
 }
+/* The pressed mode is one pill that slides between the four buttons. */
+.modes:before {
+  content: '';
+  position: absolute;
+  inset: 0 auto var(--foot) 0;
+  width: calc((100% - 3 * var(--gap)) / 4);
+  border-radius: var(--round);
+  background: #ebf1ff;
+  translate: calc(var(--at) * (100% + var(--gap)));
+  transition: translate 0.26s var(--ease-out);
+}
+[dir='rtl'] .modes:before {
+  inset-inline: 0 auto;
+  translate: calc(var(--at) * (-100% - var(--gap)));
+}
 .modes button {
+  position: relative;
   color: var(--muted);
   font-size: 15px;
   min-height: 48px;
-  border-radius: 13px;
+  border-radius: var(--round);
 }
 .modes button:hover,
 .pair button:hover,
@@ -292,7 +304,7 @@ dialog {
   color: var(--blue);
 }
 .modes button[aria-pressed='true'] {
-  background: #ebf1ff;
+  background: none;
   color: #1f4ce0;
 }
 .modes svg {
@@ -304,7 +316,9 @@ dialog {
   background: #f9fbff;
   border: 1px solid #d9e1ef;
   border-radius: 16px;
-  transition: 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 .field {
   padding: 17px 18px 13px;
@@ -332,10 +346,11 @@ textarea {
   outline: none;
 }
 textarea::placeholder {
-  color: #6c7991;
+  color: #63718b;
   opacity: 1;
 }
 .fieldBar {
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: #65748e;
   font-weight: 600;
@@ -379,23 +394,21 @@ textarea::placeholder {
 }
 .primary {
   border-radius: 13px;
-  background: linear-gradient(110deg, #2a5cff, #1c49e2);
+  background: var(--blue);
   color: white;
   min-height: 51px;
   padding: 0 24px;
   font-size: 16px;
   min-width: 183px;
   box-shadow:
-    inset 0 1px #ffffff40,
-    0 5px 12px #2559f421;
-}
-.primary svg:last-child {
-  margin-inline-start: 8px;
+    0 1px 2px #10214a2e,
+    0 8px 16px -8px #214fe799;
 }
 .primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 7px 16px #2559f434;
   background: #1941ce;
+}
+.primary:disabled {
+  opacity: 0.63;
 }
 .samples {
   gap: 10px;
@@ -424,14 +437,8 @@ textarea::placeholder {
   border-color: #9fb4ef;
   color: var(--blue);
 }
-.samples button:nth-child(2) svg {
-  color: #ba6724;
-}
-.samples button:nth-child(3) svg {
-  color: #325ddd;
-}
-.samples button:nth-child(4) svg {
-  color: #148570;
+.samples svg {
+  color: #5d7092;
 }
 .radarBlock {
   margin: 60px auto 48px;
@@ -440,7 +447,7 @@ textarea::placeholder {
 .sectionHead h2,
 h2 {
   font-size: 23px;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.03em;
   font-weight: 800;
   line-height: 1.32;
 }
@@ -486,7 +493,17 @@ h2 {
 .guide:hover {
   border-color: #b3c7ef;
   box-shadow: 0 5px 20px #1b3e7612;
-  transform: translateY(-3px);
+}
+.guide:active:not(:disabled),
+.option:active:not(:disabled),
+.drop:active:not(:disabled) {
+  transform: scale(0.99);
+}
+/* A card lifts only under a pointer that can hover; a finger would leave it raised. */
+@media (hover: hover) and (pointer: fine) {
+  .guide:hover {
+    transform: translateY(-2px);
+  }
 }
 .guide > svg {
   color: #647897;
@@ -497,28 +514,13 @@ h2 {
   width: 55px;
   height: 55px;
   border-radius: 16px;
-  background: var(--bg);
-  color: var(--fg);
+  background: #ebf1ff;
+  color: #2958df;
 }
 .graphic svg {
   width: 29px;
   height: 29px;
   stroke-width: 1.75;
-}
-.color0,
-.color4 {
-  --bg: #fff1e3;
-  --fg: #c55b22;
-}
-.color1,
-.color3 {
-  --bg: #eaf0ff;
-  --fg: #2958df;
-}
-.color2,
-.color5 {
-  --bg: #e0f8f3;
-  --fg: #117d70;
 }
 small {
   font-size: 12px;
@@ -588,6 +590,38 @@ footer div svg {
 }
 .spin {
   animation: spin 1s linear infinite;
+}
+/* The answer arrives as one short movement: the verdict first, then each reason. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.result > *,
+.reasons li {
+  animation: arrive 0.42s var(--ease-out) backwards;
+}
+.result > :nth-child(n + 3) {
+  animation-delay: 70ms;
+}
+.result > .reasons {
+  animation: none;
+}
+.reasons li {
+  animation-delay: calc(90ms + var(--nth, 0) * 45ms);
+}
+.reasons li:nth-child(2) {
+  --nth: 1;
+}
+.reasons li:nth-child(3) {
+  --nth: 2;
+}
+.reasons li:nth-child(n + 4) {
+  --nth: 3;
+}
+.result > .reasons ~ * {
+  animation-delay: 240ms;
 }
 .result,
 .panel,
@@ -675,6 +709,30 @@ dialog {
 dialog::backdrop {
   background: #0c204961;
   backdrop-filter: blur(5px);
+}
+/* A guide opens from just below its place; closing is immediate. */
+dialog[open] {
+  transition:
+    opacity 0.22s var(--ease-out),
+    scale 0.22s var(--ease-out);
+}
+dialog[open]::backdrop {
+  transition: opacity 0.22s;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    scale: 0.96;
+  }
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+/* Changing the appearance dissolves the day coast into the night one. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
 }
 .dialogBody h2 {
   margin: 16px 0 10px;
@@ -829,22 +887,14 @@ dialog::backdrop {
   width: 55px;
   height: 55px;
 }
-[dir='rtl'] :is(h1, h2, h3, p, em) {
+[dir='rtl'] :is(h1, h2, h3, p) {
   letter-spacing: 0;
   line-height: 1.7;
-}
-[dir='rtl'] em {
-  font-family: Arabic, sans-serif;
-  font-weight: 800;
-  font-style: normal;
-}
-[dir='rtl'] em svg {
-  bottom: 2px;
 }
 [dir='rtl'] .intro p {
   margin-top: 7px;
 }
-[dir='rtl'] :is(.lucide-arrow-right, .lucide-arrow-left, .lucide-chevron-left, .lucide-chevron-right) {
+[dir='rtl'] :is(.lucide-arrow-left, .lucide-chevron-left, .lucide-chevron-right) {
   transform: scaleX(-1);
 }
 @media (min-width: 1700px) {
@@ -984,10 +1034,6 @@ dialog::backdrop {
   h1 {
     font-size: clamp(31px, 8.6vw, 47px);
   }
-  em svg {
-    height: 8px;
-    bottom: -3px;
-  }
   .scan {
     padding: 10px 13px 15px;
   }
@@ -995,16 +1041,16 @@ dialog::backdrop {
     border-radius: 20px;
   }
   .modes {
-    gap: 2px;
+    --gap: 2px;
+    --foot: 9px;
+    --round: 10px;
     margin: 0 0 13px;
-    padding-bottom: 9px;
   }
   .modes button {
     font-size: 11px;
     flex-direction: column;
     gap: 3px;
     min-height: 59px;
-    border-radius: 10px;
   }
   .field {
     padding: 13px;
@@ -1132,6 +1178,19 @@ dialog::backdrop {
   }
 }
 @media (max-width: 540px) {
+  /* On a phone the question and its answer take a line each, clear of the sun and the minaret. */
+  .hero h1 {
+    font-size: clamp(35px, 10.4vw, 44px);
+    line-height: 1.08;
+    max-width: 7.5em;
+    margin-inline: auto;
+  }
+  [dir='rtl'] .hero h1 {
+    line-height: 1.35;
+  }
+  .hero:has(.result) h1 {
+    max-width: none;
+  }
   .scan .actions {
     flex-direction: column-reverse;
   }
@@ -1184,7 +1243,11 @@ dialog::backdrop {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *:before,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     transition: none !important;
     animation: none !important;
   }

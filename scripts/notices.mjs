@@ -9,7 +9,6 @@ const bundled = [
   'tesseract.js-core',
   '@fontsource-variable/manrope',
   '@fontsource-variable/noto-sans-arabic',
-  '@fontsource/dm-serif-display',
 ]
 const notices = bundled.map((name) => {
   const dir = 'node_modules/' + name + '/'

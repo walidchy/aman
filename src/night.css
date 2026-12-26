@@ -73,9 +73,6 @@ progress {
   nav a:hover {
     color: var(--blue);
   }
-  nav a[aria-current]:after {
-    box-shadow: 0 -2px 13px #57f8d95c;
-  }
   .theme {
     background: #172943;
     color: #ffdb97;
@@ -113,10 +110,6 @@ progress {
   h1 {
     color: white;
   }
-  em svg {
-    fill: #ffc176;
-    height: 10px;
-  }
   .sheet,
   dialog {
     border-color: #364f6b;
@@ -148,13 +141,20 @@ progress {
     background: var(--hover);
     color: #fff;
   }
-  .modes button[aria-pressed='true'],
+  .modes:before,
   .choices button[aria-pressed='true'],
   .pair button[aria-pressed='true'] {
     background: #164147;
-    color: #7bf3d9;
     box-shadow: inset 0 0 0 1px #2f686c;
     border-color: #2f686c;
+  }
+  .modes button[aria-pressed='true'],
+  .choices button[aria-pressed='true'],
+  .pair button[aria-pressed='true'] {
+    color: #7bf3d9;
+  }
+  .modes button[aria-pressed='true'] {
+    background: none;
   }
   .field,
   .drop {
@@ -188,28 +188,17 @@ progress {
     color: var(--blue);
   }
   .primary {
-    background: linear-gradient(112deg, #78efd3, #42d9c1);
     color: #062632;
     box-shadow:
-      inset 0 1px #ffffff70,
-      0 5px 21px #23cebe1c;
+      0 1px 2px #02101f66,
+      0 10px 18px -10px #020c1ce6;
     font-weight: 800;
   }
   .primary:hover {
     background: #86f9e3;
-    box-shadow: 0 5px 22px #35cfbe36;
   }
-  .primary:disabled {
-    opacity: 0.63;
-  }
-  .samples button:nth-child(2) svg {
-    color: #ffbf81;
-  }
-  .samples button:nth-child(3) svg {
-    color: #94bbff;
-  }
-  .samples button:nth-child(4) svg {
-    color: var(--blue);
+  .samples svg {
+    color: #9db4d4;
   }
   .guide {
     background: #10213a;
@@ -219,20 +208,9 @@ progress {
     background: var(--surface);
     border-color: #49817f;
   }
-  .color0,
-  .color4 {
-    --bg: #3e3131;
-    --fg: #ffb576;
-  }
-  .color1,
-  .color3 {
-    --bg: #1e3560;
-    --fg: #94baff;
-  }
-  .color2,
-  .color5 {
-    --bg: #143d44;
-    --fg: #66e8d2;
+  .graphic {
+    background: #1e3560;
+    color: #a3c3ff;
   }
   .verdict,
   .tip {
@@ -290,8 +268,8 @@ progress {
     padding: 16px 24px 24px;
   }
   .modes {
-    gap: 8px;
-    padding-bottom: 14px;
+    --gap: 8px;
+    --foot: 14px;
     margin-bottom: 14px;
   }
   .modes button {
@@ -331,9 +309,6 @@ progress {
     }
     .sub:before {
       opacity: 0.3;
-    }
-    em svg {
-      height: 7px;
     }
   }
   .theme {

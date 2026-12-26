@@ -1,4 +1,13 @@
-import { useEffect, useState, createContext, useContext, useRef } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  createContext,
+  useContext,
+  useRef,
+  type CSSProperties,
+} from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
   ScanLine,
@@ -16,7 +25,6 @@ import {
   Link2,
   Image as Picture,
   QrCode,
-  ArrowRight,
   Clipboard,
   LockKeyhole,
   LifeBuoy,
@@ -98,6 +106,7 @@ const labels: Words[] = [
   ['QR code', 'كود QR', 'رمز QR'],
 ]
 const modeIcons = [MessageSquareText, Link2, Picture, QrCode]
+const tagline: Words = ['Un doute ? Vérifiez.', 'شكّيتي؟ تأكّد.', 'لديك شكّ؟ تحقّق.']
 function Logo() {
   return (
     <a className="logo" href="#scan" dir="ltr">
@@ -115,10 +124,14 @@ function ThemeButton() {
       return false
     }
   })
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'night'
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#09152a')
   }, [light])
+  // Fetch the other coast with the page, so day can turn to night as one picture.
+  useEffect(() => {
+    new Image().src = import.meta.env.BASE_URL + (light ? 'dusk.svg' : 'coast.svg')
+  }, [])
   const label = light
     ? t('Mode nuit', 'الوضع الليلي', 'الوضع الليلي')
     : t('Mode jour', 'الوضع النهاري', 'الوضع النهاري')
@@ -128,7 +141,10 @@ function ThemeButton() {
       aria-label={label}
       title={label}
       onClick={() => {
-        setLight(!light)
+        const change = () => flushSync(() => setLight(!light))
+        if ('startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          document.startViewTransition(change)
+        else change()
         try {
           localStorage.setItem('aman.theme', light ? 'night' : 'light')
         } catch {}
@@ -466,6 +482,7 @@ function Scanner() {
           <div className="sheet scan">
             <div
               className="modes"
+              style={{ '--at': modes.indexOf(mode) } as CSSProperties}
               role="group"
               aria-label={t('Type de contenu', 'نوع المحتوى', 'نوع المحتوى')}
             >
@@ -620,7 +637,6 @@ function Scanner() {
                 {image && !text
                   ? t('Choisir une image', 'اختار تصويرة', 'اختر صورة')
                   : t('Analyser', 'فحص', 'افحص الآن')}
-                <ArrowRight />
               </button>
             </div>
           </div>
@@ -676,7 +692,6 @@ function RadarCards({ home = false }: { home?: boolean }) {
           </h2>
           <a className="text" href="#radar">
             {t('Tout voir', 'شوف كلشي', 'عرض الكل')}
-            <ArrowRight />
           </a>
         </div>
       )}
@@ -684,7 +699,7 @@ function RadarCards({ home = false }: { home?: boolean }) {
         {guides.slice(0, home ? 3 : undefined).map((g, i) => {
           const Icon = guideIcons[i]
           return (
-            <button className={'guide color' + i} key={i} onClick={() => set(i)}>
+            <button className="guide" key={i} onClick={() => set(i)}>
               <div className="graphic">
                 <Icon />
               </div>
@@ -715,7 +730,7 @@ function RadarCards({ home = false }: { home?: boolean }) {
             >
               <X />
             </button>
-            <div className={'graphic color' + active}>
+            <div className="graphic">
               <Radar />
             </div>
             <h2 id="reading">{t(...current.title)}</h2>
@@ -744,15 +759,7 @@ function Home() {
     <>
       <section className="hero">
         <div className="intro">
-          <h1>
-            {t('Un doute ?', 'شكّيتي؟', 'لديك شكّ؟')}{' '}
-            <em>
-              {t('Vérifiez.', 'تأكّد.', 'تحقّق.')}
-              <svg viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M2 11 Q91 -5 213 8 Q218 10 214 12 Q104 4 3 14Z" />
-              </svg>
-            </em>
-          </h1>
+          <h1>{t(...tagline)}</h1>
           <p>
             {t(
               'Repérez les arnaques avant de cliquer, payer ou répondre.',
@@ -847,7 +854,6 @@ function Trade() {
         </button>
         <a href="#sos" className="text">
           {t('J’ai déjà payé', 'راه خلصت', 'دفعت بالفعل')}
-          <ArrowRight />
         </a>
       </div>
     </article>
@@ -965,7 +971,6 @@ function Family() {
             <Share key={index} text={tip} />
             <button className="primary" onClick={() => set(index + 1)}>
               {t('Continuer', 'كمّل', 'متابعة')}
-              <ArrowRight />
             </button>
           </div>
         </>
@@ -1143,11 +1148,7 @@ function App() {
   useEffect(() => {
     document.documentElement.dir = lang ? 'rtl' : 'ltr'
     document.documentElement.lang = codes[lang]
-    document.title =
-      'AMAN · ' +
-      (page === 'scan'
-        ? ['Un doute ? Vérifiez.', 'شكّيتي؟ تأكّد.', 'لديك شكّ؟ تحقّق.'][lang]
-        : nav[pages.indexOf(page)][lang])
+    document.title = 'AMAN · ' + (page === 'scan' ? tagline[lang] : nav[pages.indexOf(page)][lang])
     try {
       localStorage.setItem('aman.lang', String(lang))
     } catch {}
