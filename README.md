@@ -1,10 +1,30 @@
 # AMAN
 
-Check a suspicious message before you reply, click or pay. AMAN is a browser app available in English, French, Arabic and Darija.
+Check a suspicious message before you reply, click or pay. AMAN reads it in your browser, marks the words and addresses that deserve a second look, and gives the reason for each mark. It is available in English, French, Arabic and Darija.
 
 [Try AMAN](https://walidchyboub.com/demos/aman/) · [Project walkthrough](https://walidchyboub.com/projects/aman/)
 
-![AMAN showing the message scanner and three practice examples](docs/aman.webp)
+![A delivery message is scanned. The page turns from yellow to coral, and the payment words, the hurry and the address are marked one after the other.](docs/scan.gif)
+
+<p>
+  <img src="docs/aman.webp" width="49%" alt="The scanner on a yellow page: a headline, a box to paste a message into and three practice examples" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/night.webp" />
+    <img src="docs/report.webp" width="49%" alt="A high-risk report. The message is shown with each warning marked in its own colour, next to the list of reasons" />
+  </picture>
+</p>
+<p>
+  <img src="docs/payments.webp" width="24%" alt="Payments, in orange: three questions to answer before paying" />
+  <img src="docs/guide.webp" width="24%" alt="Scam guide, in blue: six situations, one of them opened in place" />
+  <img src="docs/quiz.webp" width="24%" alt="Quiz, in green, shown in French: a wrong and a right answer with the advice to remember" />
+  <img src="docs/help.webp" width="24%" alt="Get help, in coral: a checklist for someone who already paid" />
+</p>
+<p>
+  <img src="docs/phone-home.webp" width="24%" alt="The scanner on a phone" />
+  <img src="docs/phone-report.webp" width="24%" alt="A report on a phone" />
+  <img src="docs/phone-arabic.webp" width="24%" alt="A report in Arabic, laid out from right to left" />
+  <img src="docs/phone-night.webp" width="24%" alt="A report in Darija with the night theme" />
+</p>
 
 ## Quick start
 
@@ -21,7 +41,7 @@ Open the local URL printed by Vite. No accounts, database, API keys or GPU are r
 
 ## Try a scenario
 
-Select **Delivery**, then **Scan now**. AMAN shows the hostname, highlights the combination of a link, urgency and payment, and suggests checking the original order. Switch languages to read the same result without scanning again. **Copy advice** copies only the guidance.
+Select **Delivery**, then **Scan now**. The page takes the colour of the verdict and the message comes back marked: payment words in orange, the hurry in yellow and the address in blue, with the real hostname in bold. Each mark matches a reason in the list below it, and AMAN suggests checking the original order. Switch languages to read the same result without scanning again. **Copy advice** copies only the guidance.
 
 - **Scanner** accepts a message, web address, screenshot or QR code image. Correct extracted text before running a check.
 - **Payments** covers online shopping, rentals, job offers and banking. A missing check gives a concrete reason to pause.
@@ -34,7 +54,14 @@ Select **Delivery**, then **Scan now**. AMAN shows the hostname, highlights the 
 1. The React UI accepts up to 4,000 characters or one JPEG, PNG or WebP file up to 6 MiB. The image pipeline scales the longest edge to at most 2,000 pixels. jsQR decodes QR images. Tesseract.js reads screenshots with English, French and Arabic data in a browser worker. The OCR assets load on demand from the app’s own origin.
 2. [The engine](src/engine.ts) normalizes text, looks for English, French, Arabic and Latin-script Darija phrases, and parses hostnames with the URL API. It flags patterns such as embedded credentials, shortened links and deceptive suffixes on a small set of familiar domains. It never follows a submitted link.
 3. The result is a set of reasons. When several hosts appear in a message, each address warning identifies the affected hosts. A strong signal or a combination such as payment and time pressure produces a high-risk warning. Other signals prompt verification. An unrecognized message carries no assurance of safety.
-4. [Guide retrieval](src/match.ts) compares character trigrams with six groups of hand-written examples using binary TF-IDF and cosine similarity. It can suggest a relevant prevention tip. Similarity has no effect on the risk level.
+4. [The marks](src/marks.ts) show where each reason sits in the text. They reuse the engine’s own rules, cover whole words, amounts and addresses, and strike out anything placed in front of a real hostname. If a phrase cannot be mapped back to the original letters, it is left unmarked. Marks have no effect on the risk level.
+5. [Guide retrieval](src/match.ts) compares character trigrams with six groups of hand-written examples using binary TF-IDF and cosine similarity. It can suggest a relevant prevention tip. Similarity has no effect on the risk level.
+
+## Design
+
+AMAN looks like a page someone has gone over with a set of highlighters. Each section has its own colour, a report takes the colour of its verdict, and a choice is shown as a highlight that slides to it. The night theme swaps the two: the colour becomes the lettering and the ink becomes the ground. Movement is left out when the system asks for reduced motion.
+
+Latin text is set in Atkinson Hyperlegible Next and Mono, a family from the Braille Institute that keeps similar characters such as l, I and 1 apart, which is what reading a web address needs. Arabic is set in Readex Pro. The three fonts are bundled under the SIL Open Font License.
 
 ## Privacy and limitations
 
@@ -52,11 +79,11 @@ npm run test:e2e
 npm run preview
 ```
 
-The browser suite checks local-only text analysis, actual OCR, QR decoding, editing, the four additional sections and a 320 px layout in each language. Set `CHROMIUM_PATH` to use an installed Chromium binary. Run `npm run build` before browser tests to refresh the preview.
+The browser suite checks local-only text analysis, the marked report, actual OCR, QR decoding, editing, the four additional sections, both reading directions and a 320 px layout in each language. Set `CHROMIUM_PATH` to use an installed Chromium binary. Run `npm run build` before browser tests to refresh the preview.
 
 For standalone hosting, publish the contents of `dist/` on a static HTTPS server, keeping the `ocr/` directory and fonts. Serve the trained data as files without adding a second gzip transformation. For the portfolio, `npm run build:demo` creates `dist-demo/` for the fixed path `/demos/aman/`. The [portfolio refresh script](https://github.com/walidchy/Walid-Chyboub/blob/main/tools/aman.cjs) copies the bundle and captures the screenshots. Both builds include third-party notices.
 
 ## References
 
 - [Recognizing phishing attempts](https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams)
-- The globe uses public-domain [Natural Earth](https://www.naturalearthdata.com/) geography through [World Atlas](https://github.com/topojson/world-atlas). It is an illustration, with no location tracking or real-time traffic.
+- [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), [Atkinson Hyperlegible Mono](https://github.com/googlefonts/atkinson-hyperlegible-next-mono) and [Readex Pro](https://github.com/ThomasJockin/readexpro)
