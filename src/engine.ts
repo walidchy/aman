@@ -77,26 +77,35 @@ export function inspect(raw: string, mode: Mode = 'message') {
   if (mode === 'link' && !parseAddress(input)) throw new Error('url')
   const flags = new Set<Signal>()
   const hosts = new Set<string>()
+  // Keep only affected hostnames, never credentials, full addresses, or query strings.
+  const affected: Partial<Record<Signal, string[]>> = {}
   const add = (s: Signal) => flags.add(s)
   const has = (s: Signal) => flags.has(s)
   if (/[\u200b\u202a-\u202e\u2066-\u2069\ufeff]/.test(input)) add('control')
   if (/(?:^|\s)(?:javascript|data|intent|file|otpauth|bitcoin|tel|sms|upi):/i.test(input)) add('unsafe')
   const urls = mode === 'link' || parseAddress(input) ? [input] : (input.match(web) ?? [])
   for (const token of urls) {
-    const target = parseAddress(token.replace(/[.,;!?،)\]]+$/, ''))
+    // Remove trailing prose punctuation, preserving a bracketed IPv6 literal.
+    const clean = token.replace(/[.,;!?،؛؟»”’…)]+$/, '')
+    const target = parseAddress(clean) ?? parseAddress(clean.replace(/\]$/, ''))
     if (!target) {
       add('unreadable')
       continue
     }
     const host = target.hostname.replace(/\.$/, '')
     hosts.add(host)
-    if (target.username || target.password) add('mask')
-    if (target.protocol === 'http:') add('plain')
-    if (shorteners.some((s) => inside(host, s))) add('short')
-    if (/^\d+(?:\.\d+){3}$|^\[/.test(host)) add('ip')
-    if (host.includes('xn--')) add('encoded')
-    if (references.some((r) => host.includes(r) && !inside(host, r))) add('lookalike')
-    if (/\.(apk|exe|scr|bat|cmd|msi|dmg|js)$/i.test(target.pathname)) add('file')
+    function flag(key: Signal) {
+      add(key)
+      const list = (affected[key] ??= [])
+      if (!list.includes(host)) list.push(host)
+    }
+    if (target.username || target.password) flag('mask')
+    if (target.protocol === 'http:') flag('plain')
+    if (shorteners.some((s) => inside(host, s))) flag('short')
+    if (/^\d+(?:\.\d+){3}$|^\[/.test(host)) flag('ip')
+    if (host.includes('xn--')) flag('encoded')
+    if (references.some((r) => host.includes(r) && !inside(host, r))) flag('lookalike')
+    if (/\.(apk|exe|scr|bat|cmd|msi|dmg|js)$/i.test(target.pathname)) flag('file')
   }
   const message = normalize(input.replace(web, ' '))
   for (const [key, regex] of Object.entries(patterns)) {
@@ -110,6 +119,6 @@ export function inspect(raw: string, mode: Mode = 'message') {
     (has('pay') && (has('trap') || has('rush') || has('prize'))) ||
     (has('rush') && has('card'))
   const level: Level = stop ? 'stop' : flags.size ? 'check' : 'unknown'
-  return { level, signals: [...flags], hosts: [...hosts], guide: relatedGuide(message) }
+  return { level, signals: [...flags], hosts: [...hosts], affected, guide: relatedGuide(message) }
 }
 export type Report = ReturnType<typeof inspect>

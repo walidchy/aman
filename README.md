@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. No accounts, database, API keys or GPU are required. Clipboard access needs localhost or HTTPS and browser permission. Manual paste is always available.
+Open the local URL printed by Vite. No accounts, database, API keys or GPU are required. Clipboard access needs localhost or HTTPS and browser permission. You can also paste an image directly in Capture or QR code. Switch between the night and daytime coast with the sun or moon in the header.
 
 ## Try a scenario
 
@@ -33,12 +33,12 @@ Select **Faux colis**, then **Analyser**. AMAN shows the hostname, highlights th
 
 1. The React UI accepts up to 4,000 characters or one JPEG, PNG or WebP file up to 6 MiB. The image pipeline scales the longest edge to at most 2,000 pixels. jsQR decodes QR images. Tesseract.js reads screenshots with French and Arabic data in a browser worker. The OCR assets load on demand from the app’s own origin.
 2. [The engine](src/engine.ts) normalizes text, looks for French, Arabic and Latin-script Darija phrases, and parses hostnames with the URL API. It flags patterns such as embedded credentials, shortened links and deceptive suffixes on a few known Moroccan domains. It never follows a submitted link.
-3. The result is a set of reasons. A strong signal or a combination such as payment and time pressure produces a high-risk warning. Other signals prompt verification. An unrecognized message carries no assurance of safety.
+3. The result is a set of reasons. When several hosts appear in a message, each address warning identifies the affected hosts. A strong signal or a combination such as payment and time pressure produces a high-risk warning. Other signals prompt verification. An unrecognized message carries no assurance of safety.
 4. [Guide retrieval](src/match.ts) compares character trigrams with six groups of hand-written examples using binary TF-IDF and cosine similarity. It can suggest a relevant prevention tip. Similarity has no effect on the risk level.
 
 ## Privacy and limitations
 
-The checks run in the browser. AMAN stores only the selected language in local storage. Text and image inputs stay out of the URL, analytics and persistent history. Ordinary static asset requests still reach the hosting provider. Opening a source link navigates to an external site. Remove sensitive details before using any scanner.
+The checks run in the browser. AMAN stores only language and appearance preferences in local storage. Text and image inputs stay out of the URL, analytics and persistent history. Ordinary static asset requests still reach the hosting provider. Opening a source link navigates to an external site. Remove sensitive details before using any scanner.
 
 This is an independent educational tool. It cannot authenticate a sender, confirm an offer, detect every scam, inspect a remote site or check live reputation. Rules may flag legitimate messages or miss fraud. Tesseract can misread mixed scripts and low-resolution text. Test cases verify behavior on known examples and do not measure real-world accuracy.
 

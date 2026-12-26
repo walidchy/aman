@@ -65,3 +65,20 @@ test('the nearest prevention guide is independent of the risk level', () => {
   assert.equal(inspect('Salam, labas ?').guide, undefined)
   assert.equal(inspect('Une visite de cet appartement à louer').level, 'unknown')
 })
+
+test('Arabic punctuation, quoted addresses and literal IPv6 hosts in messages', () => {
+  assert.deepEqual(inspect('واش هادا هو https://shop.example؟').hosts, ['shop.example'])
+  assert.deepEqual(inspect('Le lien «https://shop.example»').hosts, ['shop.example'])
+  const ip = inspect('https://[2001:db8::1]', 'link')
+  assert.deepEqual(ip.hosts, ['[2001:db8::1]'])
+  assert.ok(ip.signals.includes('ip'))
+})
+test('each warning names the affected hosts once and omits sensitive URL data', () => {
+  const r = inspect(
+    'Voir https://order.example et http://bit.ly/abc?private=123 ou http://bit.ly/xyz puis https://shop.example/app.apk',
+  )
+  assert.deepEqual(r.affected.plain, ['bit.ly'])
+  assert.deepEqual(r.affected.short, ['bit.ly'])
+  assert.deepEqual(r.affected.file, ['shop.example'])
+  assert.doesNotMatch(JSON.stringify(r), /private|abc|xyz|apk/)
+})

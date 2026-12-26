@@ -1,5 +1,5 @@
 import { LIMIT } from './engine.ts'
-export async function readImage(file: File, qr: boolean) {
+export async function readImage(file: File, qr: boolean, onProgress: (value: number) => void) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 6 * 1024 * 1024)
     throw new Error('type')
   const bitmap = await createImageBitmap(file)
@@ -33,6 +33,9 @@ export async function readImage(file: File, qr: boolean) {
         corePath: path + 'core.js',
         langPath: path.slice(0, -1),
         cacheMethod: 'none',
+        logger: ({ status, progress }) => {
+          if (!stopped && status === 'recognizing text') onProgress(progress)
+        },
         errorHandler: () => {},
       })
       try {

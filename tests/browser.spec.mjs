@@ -108,3 +108,45 @@ test('all pages fit a small screen in three languages', async ({ page }) => {
     }
   }
 })
+
+test('theme persists without saving the draft and switching language keeps the result', async ({ page }) => {
+  const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-theme', 'night')
+  await page.locator('.theme').click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await page.locator('textarea').fill('Voir http://bit.ly/private et https://parcel.example/')
+  await page.locator('textarea').press('Control+Enter')
+  await expect(page.locator('.affected')).toHaveText(['bit.ly', 'bit.ly'])
+  await expect(page.locator('.verdict h2')).toBeFocused()
+  await page.selectOption('select', '2')
+  await expect(page.locator('.verdict h2')).toHaveText('يحتاج إلى تحقق')
+  await page.locator('.result button').first().click()
+  await expect(page.locator('textarea')).toBeFocused()
+  await page.reload()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('textarea')).toHaveValue('')
+  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({
+    'aman.lang': '2',
+    'aman.theme': 'light',
+  })
+})
+test('pasted QR image is reviewed locally and never opens the address', async ({ page, context }) => {
+  const address = 'https://shop.example/private'
+  const png = await QRCode.toBuffer(address)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.evaluate(
+    async (bytes) => {
+      const image = new Blob([new Uint8Array(bytes)], { type: 'image/png' })
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
+    },
+    [...png],
+  )
+  const paste = () => page.keyboard.press('Control+v')
+  await page.locator('.modes button').nth(3).click()
+  await paste()
+  await expect(page.locator('textarea')).toHaveValue(address)
+  await page.locator('textarea').fill('changed')
+  await paste()
+  await expect(page.locator('textarea')).toHaveValue('changed')
+  await expect(page).toHaveURL('http://127.0.0.1:4180/')
+})

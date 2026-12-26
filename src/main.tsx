@@ -2,6 +2,14 @@ import { useEffect, useState, createContext, useContext, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ScanLine,
+  Sun,
+  Moon,
+  Clock3,
+  Banknote,
+  KeyRound,
+  Gift,
+  Monitor,
+  FileWarning,
   MessageSquareText,
   Globe2,
   ChevronDown,
@@ -60,6 +68,7 @@ import {
 import { inspect, LIMIT, type Mode, type Report } from './engine.ts'
 import { readImage } from './readImage.ts'
 import './style.css'
+import './night.css'
 
 const Language = createContext<Locale>(0)
 const useWords = () => {
@@ -95,6 +104,39 @@ function Logo() {
     </a>
   )
 }
+function ThemeButton() {
+  const t = useWords()
+  const [light, setLight] = useState(() => {
+    try {
+      return localStorage.getItem('aman.theme') === 'light'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? 'light' : 'night'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#09152a')
+  }, [light])
+  const label = light
+    ? t('Mode nuit', 'الوضع الليلي', 'الوضع الليلي')
+    : t('Mode jour', 'الوضع النهاري', 'الوضع النهاري')
+  return (
+    <button
+      className="theme"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        setLight(!light)
+        try {
+          localStorage.setItem('aman.theme', light ? 'night' : 'light')
+        } catch {}
+      }}
+    >
+      {light ? <Moon /> : <Sun />}
+    </button>
+  )
+}
+
 function Header({ page, setLang }: { page: Page; setLang: (l: Locale) => void }) {
   const l = useContext(Language),
     t = useWords()
@@ -114,6 +156,7 @@ function Header({ page, setLang }: { page: Page; setLang: (l: Locale) => void })
           })}
         </nav>
         <div className="tools">
+          <ThemeButton />
           <label className="language">
             <Globe2 />
             <b>{['FR', 'دارجة', 'عربي'][l]}</b>
@@ -180,8 +223,22 @@ function Share({ text }: { text: string }) {
     </div>
   )
 }
+const reasonIcons: Partial<Record<Report['signals'][number], typeof Link2>> = {
+  rush: Clock3,
+  pay: Banknote,
+  secret: KeyRound,
+  prize: Gift,
+  remote: Monitor,
+  file: FileWarning,
+  card: IdCard,
+  trap: TriangleAlert,
+  control: TriangleAlert,
+  unsafe: TriangleAlert,
+}
 function Result({ report, reset, edit }: { report: Report; reset: () => void; edit: () => void }) {
   const t = useWords()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   const related = report.guide === undefined ? undefined : guides[report.guide]
   const high = report.level === 'stop'
   const Icon = high ? ShieldAlert : ShieldQuestion
@@ -207,7 +264,9 @@ function Result({ report, reset, edit }: { report: Report; reset: () => void; ed
       <div className="verdict">
         <Icon />
         <div>
-          <h2>{t(...levels[report.level])}</h2>
+          <h2 tabIndex={-1} ref={heading}>
+            {t(...levels[report.level])}
+          </h2>
           <p>{advice}</p>
         </div>
       </div>
@@ -215,12 +274,25 @@ function Result({ report, reset, edit }: { report: Report; reset: () => void; ed
         <>
           <h3>{t('Ce qui mérite votre attention', 'رد بالك من هادشي', 'ما يستدعي انتباهك')}</h3>
           <ul className="reasons">
-            {report.signals.map((key) => (
-              <li key={key}>
-                <span />
-                <div>{t(...signals[key])}</div>
-              </li>
-            ))}
+            {report.signals.map((key) => {
+              const Symbol = reasonIcons[key] ?? Link2
+              return (
+                <li key={key}>
+                  <span>
+                    <Symbol />
+                  </span>
+                  <div>
+                    {t(...signals[key])}
+                    {report.hosts.length > 1 &&
+                      report.affected[key]?.map((host) => (
+                        <code className="affected" dir="ltr" key={host}>
+                          {host}
+                        </code>
+                      ))}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         </>
       )}
@@ -303,6 +375,7 @@ function Scanner() {
   const [error, setError] = useState('')
   const [report, setReport] = useState<Report>()
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -338,9 +411,10 @@ function Scanner() {
   async function load(file?: File) {
     if (!file || busy) return
     setBusy(true)
+    setProgress(0)
     setError('')
     try {
-      const value = await readImage(file, mode === 'qr')
+      const value = await readImage(file, mode === 'qr', setProgress)
       if (mounted.current) setText(value)
     } catch (e) {
       setError((e as Error).message)
@@ -348,6 +422,19 @@ function Scanner() {
       setBusy(false)
     }
   }
+  // Only handle a deliberate paste on an empty image tab. Never read the clipboard in the background.
+  useEffect(() => {
+    if (!image || text || busy || report) return
+    function pasted(event: ClipboardEvent) {
+      if (document.querySelector('dialog[open]')) return
+      const file = event.clipboardData?.files[0]
+      if (!file) return
+      event.preventDefault()
+      void load(file)
+    }
+    window.addEventListener('paste', pasted)
+    return () => window.removeEventListener('paste', pasted)
+  }, [mode, text, busy, report])
   async function paste() {
     const field = input.current
     try {
@@ -362,10 +449,15 @@ function Scanner() {
     }
     field?.focus()
   }
+  function backToEditor(clear: boolean) {
+    if (clear) reset()
+    else setReport(undefined)
+    requestAnimationFrame(() => input.current?.focus())
+  }
   return (
     <div className="scanner">
       {report ? (
-        <Result report={report} reset={() => reset()} edit={() => setReport(undefined)} />
+        <Result report={report} reset={() => backToEditor(true)} edit={() => backToEditor(false)} />
       ) : (
         <>
           <div className="sheet scan">
@@ -431,13 +523,21 @@ function Scanner() {
                           'اختر لقطة شاشة أو اسحبها هنا',
                         )}
                 </b>
-                <small>
-                  {t(
-                    'JPG, PNG ou WebP · 6 Mo max.',
-                    'JPG، PNG ولا WebP · حتى 6 ميغا',
-                    'JPG أو PNG أو WebP · حتى 6 ميغابايت',
-                  )}
-                </small>
+                {busy ? (
+                  <progress
+                    aria-label={t('Lecture', 'القراءة', 'القراءة')}
+                    value={progress || undefined}
+                    max={1}
+                  />
+                ) : (
+                  <small>
+                    {t(
+                      'JPG, PNG ou WebP · 6 Mo max. · Collage possible',
+                      'JPG، PNG ولا WebP · حتى 6 ميغا · تقدر تلصق الصورة',
+                      'JPG أو PNG أو WebP · حتى 6 ميغابايت · يمكنك لصق الصورة',
+                    )}
+                  </small>
+                )}
               </button>
             ) : (
               <>
@@ -476,7 +576,11 @@ function Scanner() {
                       setError('')
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || link)) {
+                      if (
+                        !e.nativeEvent.isComposing &&
+                        e.key === 'Enter' &&
+                        (e.ctrlKey || e.metaKey || link)
+                      ) {
                         e.preventDefault()
                         run()
                       }
@@ -916,9 +1020,9 @@ function Details() {
       </h2>
       <p>
         {t(
-          'Les textes, captures et QR codes sont traités dans votre navigateur. AMAN ne stocke aucun historique de vos analyses. Seul le choix de langue est enregistré.',
-          'الميساجات والتصاور وكود QR كيتقراو فالمتصفح. أمان ما كيخبي حتى فحص، كيحفظ غير اللغة.',
-          'تعالج النصوص والصور ورموز QR في متصفحك. لا يحتفظ أمان بسجل الفحوصات، بل بتفضيل اللغة فقط.',
+          'Les textes, captures et QR codes sont traités dans votre navigateur. AMAN ne stocke aucun historique de vos analyses. Seuls la langue et le thème choisis sont enregistrés.',
+          'الميساجات والتصاور وكود QR كيتقراو فالمتصفح. أمان ما كيخبي حتى فحص، كيحفظ غير اللغة والوضع اللي اخترتي.',
+          'تعالج النصوص والصور ورموز QR في متصفحك. لا يحتفظ أمان بسجل الفحوصات، ويحفظ فقط اللغة ومظهر الواجهة.',
         )}
       </p>
       <p>
