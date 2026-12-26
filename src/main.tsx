@@ -1,4 +1,15 @@
-import { useEffect, useLayoutEffect, useState, createContext, useContext, useRef } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  createContext,
+  useContext,
+  useRef,
+  useId,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
@@ -29,22 +40,19 @@ import {
   BriefcaseBusiness,
   House,
   IdCard,
-  ChevronRight,
   ChevronLeft,
   Copy,
   Check,
   UploadCloud,
   LoaderCircle,
-  ShieldAlert,
-  ShieldQuestion,
   TriangleAlert,
   ArrowLeft,
   X,
+  Plus,
   RotateCcw,
-  ShieldCheck,
+  CircleCheck,
   ExternalLink,
   Info,
-  HeartHandshake,
   Lightbulb,
   Trash2,
   BookOpenText,
@@ -65,7 +73,8 @@ import {
   type Locale,
   type Words,
 } from './content.ts'
-import { inspect, LIMIT, type Mode, type Report } from './engine.ts'
+import { inspect, LIMIT, type Mode, type Report, type Signal } from './engine.ts'
+import { annotate, kinds } from './marks.ts'
 import { readImage } from './readImage.ts'
 import './style.css'
 
@@ -98,10 +107,64 @@ const labels: Words[] = [
 ]
 const modeIcons = [MessageSquareText, Link2, Picture, QrCode]
 const tagline: Words = ['Un doute ? Vérifiez.', 'شكّيتي؟ تأكّد.', 'لديك شكّ؟ تحقّق.', 'Check before you click.']
+
+// The browser's own bar follows the colour of the page.
+function paint() {
+  const band = getComputedStyle(document.documentElement).getPropertyValue('--band').trim()
+  if (band) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', band)
+}
+// Every page has a colour, and a result takes the colour of its verdict.
+function useTone(tone: string) {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.tone = tone
+    paint()
+  }, [tone])
+}
+let turn = 0
+// Change what is on screen inside a view transition where the browser has them and motion is welcome.
+function change(
+  kind: 'scan' | 'page' | 'theme',
+  update: () => void,
+  from?: Element | null,
+  then?: () => void,
+) {
+  const root = document.documentElement
+  const apply = () => {
+    flushSync(update)
+    then?.()
+  }
+  if (!('startViewTransition' in document) || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return apply()
+  if (from) {
+    const box = from.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    root.style.setProperty('--from-x', x + 'px')
+    root.style.setProperty('--from-y', y + 'px')
+    root.style.setProperty(
+      '--from-r',
+      Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px',
+    )
+  }
+  const mine = ++turn
+  root.dataset.motion = kind
+  document.startViewTransition(apply).finished.finally(() => {
+    if (mine === turn) delete root.dataset.motion
+  })
+}
 function Logo() {
   return (
     <a className="logo" href="#scan" dir="ltr">
-      <img src={import.meta.env.BASE_URL + 'aman.svg'} alt="" />
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path
+          className="body"
+          d="M9.5 3h13A6.5 6.5 0 0 1 29 9.5v8a6.5 6.5 0 0 1-6.5 6.5H16l-6.5 5.5V24A6.5 6.5 0 0 1 3 17.5v-8A6.5 6.5 0 0 1 9.5 3Z"
+        />
+        <path
+          className="cut"
+          d="M9 8h9a1 1 0 0 1 0 2H9a1 1 0 0 1 0-2Zm.5 4.5h13A1.5 1.5 0 0 1 24 14v3a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 8 17v-3a1.5 1.5 0 0 1 1.5-1.5Z"
+        />
+      </svg>
       AMAN
     </a>
   )
@@ -111,7 +174,7 @@ function ThemeButton() {
   const [light, setLight] = useState(document.documentElement.dataset.theme === 'light')
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'night'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#111a2c')
+    paint()
   }, [light])
   const label = light
     ? t('Mode nuit', 'الوضع الليلي', 'الوضع الليلي', 'Dark mode')
@@ -122,10 +185,7 @@ function ThemeButton() {
       aria-label={label}
       title={label}
       onClick={() => {
-        const change = () => flushSync(() => setLight(!light))
-        if ('startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-          document.startViewTransition(change)
-        else change()
+        change('theme', () => setLight(!light))
         try {
           localStorage.setItem('aman.theme', light ? 'night' : 'light')
         } catch {}
@@ -159,7 +219,7 @@ function Header({ page, setLang }: { page: Page; setLang: (l: Locale) => void })
           <label className="language">
             <Globe2 />
             <b>{['FR', 'دارجة', 'عربي', 'EN'][l]}</b>
-            <ChevronDown size={14} />
+            <ChevronDown />
             <select
               aria-label={t('Langue', 'اللغة', 'اللغة', 'Language')}
               value={l}
@@ -228,7 +288,103 @@ function Share({ text }: { text: string }) {
     </div>
   )
 }
-const reasonIcons: Partial<Record<Report['signals'][number], typeof Link2>> = {
+// One of several choices, shown as a highlight that slides to the choice that was made.
+function Segments({
+  name,
+  label,
+  items,
+  value,
+  onChange,
+  disabled,
+}: {
+  name: string
+  label: string
+  items: { icon?: typeof Link2; text: string }[]
+  value: number
+  onChange: (index: number) => void
+  disabled?: boolean
+}) {
+  const locale = useContext(Language)
+  const box = useRef<HTMLDivElement>(null)
+  const pick = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const group = box.current!
+    const mark = pick.current!
+    function place() {
+      const chosen = group.querySelectorAll('button')[value]
+      if (!chosen) return
+      // Measured from the edge where the line starts, so the same numbers hold if the direction changes.
+      const end = chosen.offsetLeft + chosen.offsetWidth
+      const x = getComputedStyle(group).direction === 'rtl' ? group.clientWidth - end : chosen.offsetLeft
+      mark.style.setProperty('--x', x + 'px')
+      mark.style.setProperty('--y', chosen.offsetTop + 'px')
+      mark.style.width = chosen.offsetWidth + 'px'
+      mark.style.height = chosen.offsetHeight + 'px'
+    }
+    place()
+    // The first position is set without movement. Later ones slide.
+    const ready = requestAnimationFrame(() => mark.setAttribute('data-ready', ''))
+    const watch = new ResizeObserver(place)
+    watch.observe(group)
+    for (const button of group.querySelectorAll('button')) watch.observe(button)
+    return () => {
+      cancelAnimationFrame(ready)
+      watch.disconnect()
+    }
+  }, [value, locale, items.length])
+  return (
+    <div className={'seg ' + name} role="group" aria-label={label} ref={box}>
+      <span className="pick" ref={pick} />
+      {items.map(({ icon: Icon, text }, i) => (
+        <button key={i} disabled={disabled} aria-pressed={value === i} onClick={() => onChange(i)}>
+          {Icon && <Icon />}
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+// A sentence of advice, highlighted the way a reader marks the line to remember.
+function Tip({
+  icon: Icon = Lightbulb,
+  tone = '',
+  live,
+  children,
+}: {
+  icon?: typeof Link2
+  tone?: string
+  live?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={'tip ' + tone} aria-live={live ? 'polite' : undefined}>
+      <Icon />
+      <div>{children}</div>
+    </div>
+  )
+}
+// What decides the verdict is read first. Reasons of one kind stay together.
+const weight: Signal[] = [
+  'secret',
+  'remote',
+  'card',
+  'mask',
+  'lookalike',
+  'file',
+  'unsafe',
+  'pay',
+  'trap',
+  'prize',
+  'rush',
+  'encoded',
+  'ip',
+  'short',
+  'plain',
+  'unreadable',
+  'link',
+  'control',
+]
+const reasonIcons: Partial<Record<Signal, typeof Link2>> = {
   rush: Clock3,
   pay: Banknote,
   secret: KeyRound,
@@ -240,13 +396,60 @@ const reasonIcons: Partial<Record<Report['signals'][number], typeof Link2>> = {
   control: TriangleAlert,
   unsafe: TriangleAlert,
 }
-function Result({ report, reset, edit }: { report: Report; reset: () => void; edit: () => void }) {
+// A long address may wrap after a dot or a slash, never in the middle of a word when that can be avoided.
+const breakable = (text: string) =>
+  (text.match(/[^/?&=.]*[/?&=.]+|[^/?&=.]+$/g) ?? [text]).flatMap((piece, i) =>
+    i ? [<wbr key={i} />, piece] : [piece],
+  )
+// The message as it was sent, with every phrase and address the report mentions marked in place.
+function Marked({ text, mode }: { text: string; mode: Mode }) {
+  const runs = useMemo(() => annotate(text, mode), [text, mode])
+  let order = 0
+  return (
+    <p className="msg" dir="auto">
+      {runs.map((run, i) =>
+        run.kind ? (
+          <mark
+            key={i}
+            data-kind={run.kind}
+            dir={run.parts ? 'ltr' : undefined}
+            style={{ '--n': Math.min(order++, 10) } as CSSProperties}
+          >
+            {run.parts
+              ? run.parts.map((part, j) => (
+                  <span key={j} className={part.role}>
+                    {breakable(part.text)}
+                  </span>
+                ))
+              : run.text}
+          </mark>
+        ) : (
+          run.text
+        ),
+      )}
+    </p>
+  )
+}
+function Result({
+  report,
+  text,
+  mode,
+  reset,
+  edit,
+}: {
+  report: Report
+  text: string
+  mode: Mode
+  reset: () => void
+  edit: () => void
+}) {
   const t = useWords()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   const related = report.guide === undefined ? undefined : guides[report.guide]
   const high = report.level === 'stop'
-  const Icon = high ? ShieldAlert : ShieldQuestion
+  const Source = modeIcons[modes.indexOf(mode)]
+  const reasons = [...report.signals].sort((a, b) => weight.indexOf(a) - weight.indexOf(b))
   const advice = high
     ? t(...nextStep)
     : t(
@@ -268,34 +471,12 @@ function Result({ report, reset, edit }: { report: Report; reset: () => void; ed
         </button>
       </div>
       <div className="summary">
-        {' '}
         <div className="verdict">
-          <Icon />
-          <div>
-            <h2 tabIndex={-1} ref={heading}>
-              {t(...levels[report.level])}
-            </h2>
-            <p>{advice}</p>
-          </div>
+          <h2 tabIndex={-1} ref={heading}>
+            {t(...levels[report.level])}
+          </h2>
+          <p>{advice}</p>
         </div>
-        {report.hosts.length > 0 && (
-          <div className="hosts">
-            <b>
-              {t(
-                'Hôtes détectés, sans ouvrir les liens',
-                'المواقع اللي لقينا بلا ما نفتحوها',
-                'أسماء المضيفين دون فتح الروابط',
-                'Domains found without opening links',
-              )}
-            </b>
-            {report.hosts.map((host) => (
-              <code key={host} dir="ltr">
-                {host}
-              </code>
-            ))}
-          </div>
-        )}
-        <p className="fine">{t(...caution)}</p>
         <div className="actions">
           <Share text={'AMAN · ' + (related ? t(...related.tip) : advice)} />
           <a href="#sos" className="sos">
@@ -303,18 +484,24 @@ function Result({ report, reset, edit }: { report: Report; reset: () => void; ed
             {t('J’ai déjà agi', 'درت شي خطوة', 'سبق أن تصرفت', 'I already took action')}
           </a>
         </div>
+        <p className="fine">{t(...caution)}</p>
       </div>
-      <section className="findings">
+      <section className="findings sheet">
+        <div className="source">
+          <Source />
+          {t(...labels[modes.indexOf(mode)])}
+        </div>
+        <Marked text={text} mode={mode} />
         {report.signals.length > 0 && (
           <>
             <h3>
               {t('Ce qui mérite votre attention', 'رد بالك من هادشي', 'ما يستدعي انتباهك', 'What we found')}
             </h3>
             <ul className="reasons">
-              {report.signals.map((key) => {
+              {reasons.map((key) => {
                 const Symbol = reasonIcons[key] ?? Link2
                 return (
-                  <li key={key}>
+                  <li key={key} data-kind={kinds[key]}>
                     <span>
                       <Symbol />
                     </span>
@@ -333,20 +520,36 @@ function Result({ report, reset, edit }: { report: Report; reset: () => void; ed
             </ul>
           </>
         )}
-        {related && (
-          <div className="tip related">
-            <Lightbulb />
-            <div>
-              <b>
-                {t('Conseil associé', 'نصيحة ليك', 'نصيحة مرتبطة', 'Next step')} · {t(...related.title)}
-              </b>
-              <p>{t(...related.tip)}</p>
-            </div>
+        {report.hosts.length > 0 && (
+          <div className="hosts">
+            <b>
+              {t(
+                'Hôtes détectés, sans ouvrir les liens',
+                'المواقع اللي لقينا بلا ما نفتحوها',
+                'أسماء المضيفين دون فتح الروابط',
+                'Domains found without opening links',
+              )}
+            </b>
+            {report.hosts.map((host) => (
+              <code key={host} dir="ltr">
+                {host}
+              </code>
+            ))}
           </div>
         )}
+        {related && (
+          <Tip tone="related">
+            <b>
+              <span>{t('Conseil associé', 'نصيحة ليك', 'نصيحة مرتبطة', 'Next step')}</span>
+              {t(...related.title)}
+            </b>
+            <p>
+              <mark>{t(...related.tip)}</mark>
+            </p>
+          </Tip>
+        )}
         {!report.signals.length && (
-          <div className="tip">
-            <Info />
+          <Tip icon={Info} tone="plain">
             <p>
               {t(
                 'AMAN repère certains indices dans le texte. L’identité de l’expéditeur reste à vérifier.',
@@ -355,7 +558,7 @@ function Result({ report, reset, edit }: { report: Report; reset: () => void; ed
                 'These checks only cover known warning signs. Verify the sender independently.',
               )}
             </p>
-          </div>
+          </Tip>
         )}
       </section>
     </article>
@@ -424,9 +627,11 @@ function Scanner() {
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const start = useRef<HTMLButtonElement>(null)
   const mounted = useRef(true)
   const image = mode === 'image' || mode === 'qr'
   const link = mode === 'link'
+  useTone(report ? report.level : 'scan')
   useEffect(
     () => () => {
       mounted.current = false
@@ -444,14 +649,23 @@ function Scanner() {
       picker.current?.click()
       return
     }
+    let found: Report
     try {
-      setReport(inspect(text, mode))
-      setError('')
-      window.scrollTo(0, 0)
+      found = inspect(text, mode)
     } catch (e) {
       setError((e as Error).message)
       input.current?.focus()
+      return
     }
+    change(
+      'scan',
+      () => {
+        setReport(found)
+        setError('')
+        window.scrollTo(0, 0)
+      },
+      start.current,
+    )
   }
   async function load(file?: File) {
     if (!file || busy) return
@@ -472,7 +686,6 @@ function Scanner() {
   useEffect(() => {
     if (!image || text || busy || report) return
     function pasted(event: ClipboardEvent) {
-      if (document.querySelector('dialog[open]')) return
       const file = event.clipboardData?.files[0]
       if (!file) return
       event.preventDefault()
@@ -497,17 +710,29 @@ function Scanner() {
     field?.focus()
   }
   function backToEditor(clear: boolean) {
-    if (clear) reset()
-    else setReport(undefined)
-    requestAnimationFrame(() => input.current?.focus())
+    change(
+      'page',
+      () => {
+        if (clear) reset()
+        else setReport(undefined)
+      },
+      null,
+      () => input.current?.focus(),
+    )
   }
   return (
     <div className="scanner">
       {report ? (
-        <Result report={report} reset={() => backToEditor(true)} edit={() => backToEditor(false)} />
+        <Result
+          report={report}
+          text={text}
+          mode={mode}
+          reset={() => backToEditor(true)}
+          edit={() => backToEditor(false)}
+        />
       ) : (
         <>
-          <div className="scan">
+          <div className="scan sheet">
             <h2>
               {t(
                 'Que voulez-vous vérifier ?',
@@ -516,29 +741,16 @@ function Scanner() {
                 'What would you like to check?',
               )}
             </h2>
-            <div
-              className="modes"
-
-              role="group"
-              aria-label={t('Type de contenu', 'نوع المحتوى', 'نوع المحتوى', 'Content type')}
-            >
-              {modes.map((m, i) => {
-                const Icon = modeIcons[i]
-                return (
-                  <button
-                    key={m}
-                    disabled={busy}
-                    aria-pressed={mode === m}
-                    onClick={() => {
-                      if (m !== mode) reset(m)
-                    }}
-                  >
-                    <Icon />
-                    {t(...labels[i])}
-                  </button>
-                )
-              })}
-            </div>
+            <Segments
+              name="modes"
+              label={t('Type de contenu', 'نوع المحتوى', 'نوع المحتوى', 'Content type')}
+              items={modes.map((_, i) => ({ icon: modeIcons[i], text: t(...labels[i]) }))}
+              value={modes.indexOf(mode)}
+              onChange={(i) => {
+                if (modes[i] !== mode) reset(modes[i])
+              }}
+              disabled={busy}
+            />
             {image && (
               <input
                 hidden
@@ -690,7 +902,7 @@ function Scanner() {
               </p>
             )}
             <div className="actions">
-              <button className="primary" disabled={busy || text.length > LIMIT} onClick={run}>
+              <button className="primary" ref={start} disabled={busy || text.length > LIMIT} onClick={run}>
                 <ScanLine />
                 {image && !text
                   ? t('Choisir une image', 'اختار تصويرة', 'اختر صورة', 'Choose image')
@@ -733,22 +945,18 @@ function Scanner() {
     </div>
   )
 }
-function RadarCards({ home = false }: { home?: boolean }) {
+// Six common situations. Each one opens in place.
+function Guides({ home = false }: { home?: boolean }) {
   const t = useWords()
-  const [active, set] = useState<number>()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const current = active === undefined ? null : guides[active]
-  useEffect(() => {
-    if (current) dialog.current?.showModal()
-  }, [current])
+  const id = useId()
+  const [open, set] = useState<number>()
+  // Under the home page's own heading the rows are one level lower than on the guide page.
+  const Title = home ? 'h3' : 'h2'
   return (
-    <section className="radarBlock">
+    <section className={'radarBlock' + (home ? '' : ' sheet panel')}>
       {home && (
         <div className="sectionHead">
-          <h2>
-            <Radar />
-            {t('Radar des arnaques', 'رادار النصب', 'رادار الاحتيال', 'Common scams')}
-          </h2>
+          <h2>{t('Radar des arnaques', 'رادار النصب', 'رادار الاحتيال', 'Common scams')}</h2>
           <a className="text" href="#radar">
             {t('Tout voir', 'شوف كلشي', 'عرض الكل', 'View all')}
           </a>
@@ -757,58 +965,44 @@ function RadarCards({ home = false }: { home?: boolean }) {
       <div className="cards">
         {guides.slice(0, home ? 3 : undefined).map((g, i) => {
           const Icon = guideIcons[i]
+          const shown = open === i
           return (
-            <button className="guide" key={i} onClick={() => set(i)}>
-              <div className="graphic">
-                <Icon />
+            <div className="guide" key={i} data-open={shown ? '' : undefined}>
+              <Title className="row">
+                <button
+                  aria-expanded={shown}
+                  aria-controls={id + i}
+                  onClick={() => set(shown ? undefined : i)}
+                >
+                  <Icon />
+                  <span className="name">{t(...g.title)}</span>
+                  <small>{t(...g.tag)}</small>
+                  <Plus className="toggle" />
+                </button>
+              </Title>
+              {!home && <p className="lead">{t(...g.summary)}</p>}
+              <div className="more" id={id + i} inert={!shown}>
+                <div>
+                  {home && <p>{t(...g.summary)}</p>}
+                  <Tip>
+                    <p>
+                      <mark>{t(...g.tip)}</mark>
+                    </p>
+                  </Tip>
+                  <div className="actions">
+                    <Share text={t(...g.title) + ' · ' + t(...g.tip)} />
+                    {g.url && (
+                      <a className="text" href={g.url} target="_blank" rel="noreferrer">
+                        FTC <ExternalLink />
+                      </a>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div>
-                <small>{t(...g.tag)}</small>
-                <h3>{t(...g.title)}</h3>
-              </div>
-              <ChevronRight />
-              {!home && <p>{t(...g.summary)}</p>}
-            </button>
+            </div>
           )
         })}
       </div>
-      <dialog
-        ref={dialog}
-        onClose={() => set(undefined)}
-        onClick={(e) => {
-          if (e.target === dialog.current) dialog.current.close()
-        }}
-        aria-labelledby="reading"
-      >
-        {current && (
-          <div className="dialogBody">
-            <button
-              className="close"
-              aria-label={t('Fermer', 'سد', 'إغلاق', 'Close')}
-              onClick={() => dialog.current?.close()}
-            >
-              <X />
-            </button>
-            <div className="graphic">
-              <Radar />
-            </div>
-            <h2 id="reading">{t(...current.title)}</h2>
-            <p>{t(...current.summary)}</p>
-            <div className="tip">
-              <Lightbulb />
-              <p>{t(...current.tip)}</p>
-            </div>
-            <div className="actions">
-              <Share text={t(...current.title) + ' · ' + t(...current.tip)} />
-              {current.url && (
-                <a className="text" href={current.url} target="_blank" rel="noreferrer">
-                  FTC <ExternalLink />
-                </a>
-              )}
-            </div>
-          </div>
-        )}
-      </dialog>
     </section>
   )
 }
@@ -816,26 +1010,27 @@ function Home() {
   const t = useWords()
   return (
     <>
-      <section className="hero wrap">
-        <div className="intro">
-          <h1>
-            {t('Un doute ?', 'شكّيتي؟', 'لديك شكّ؟', 'Check before')}{' '}
-            <span>{t('Vérifiez.', 'تأكّد.', 'تحقّق.', 'you click.')}</span>
-          </h1>
-          <p>
-            {t(
-              'Repérez les arnaques avant de cliquer, payer ou répondre.',
-              'عرف النصب قبل ما تكليكي، تخلص ولا تجاوب.',
-              'اكتشف مؤشرات الاحتيال قبل الضغط أو الدفع أو الرد.',
-              'Spot suspicious messages, links and QR codes before you reply or send money.',
-            )}
-          </p>
-          <img className="earth" src={import.meta.env.BASE_URL + 'earth.svg'} alt="" />
+      <section className="band">
+        <div className="hero wrap">
+          <div className="intro">
+            <h1>
+              {t('Un doute ?', 'شكّيتي؟', 'لديك شكّ؟', 'Check before')}{' '}
+              <span>{t('Vérifiez.', 'تأكّد.', 'تحقّق.', 'you click.')}</span>
+            </h1>
+            <p>
+              {t(
+                'Repérez les arnaques avant de cliquer, payer ou répondre.',
+                'عرف النصب قبل ما تكليكي، تخلص ولا تجاوب.',
+                'اكتشف مؤشرات الاحتيال قبل الضغط أو الدفع أو الرد.',
+                'Spot suspicious messages, links and QR codes before you reply or send money.',
+              )}
+            </p>
+          </div>
+          <Scanner />
         </div>
-        <Scanner />
       </section>
-      <div className="wrap">
-        <RadarCards home />
+      <div className="after wrap">
+        <Guides home />
       </div>
     </>
   )
@@ -849,26 +1044,18 @@ function Trade() {
   const missing = questions.filter((_, i) => answers[i] === false)
   return (
     <article className="sheet panel">
-      <div className="choices">
-        {checks.map((c, i) => {
-          const Icon = tradeIcons[i]
-          return (
-            <button
-              key={i}
-              aria-pressed={i === choice}
-              onClick={() => {
-                if (choice !== i) {
-                  select(i)
-                  set([])
-                }
-              }}
-            >
-              <Icon />
-              {t(...c.name)}
-            </button>
-          )
-        })}
-      </div>
+      <Segments
+        name="choices"
+        label={t(...heads.trade[0])}
+        items={checks.map((c, i) => ({ icon: tradeIcons[i], text: t(...c.name) }))}
+        value={choice}
+        onChange={(i) => {
+          if (choice !== i) {
+            select(i)
+            set([])
+          }
+        }}
+      />
       {questions.map((q, i) => (
         <div className="question" role="group" aria-label={t(...q)} key={i}>
           <p>{t(...q)}</p>
@@ -891,31 +1078,40 @@ function Trade() {
           </div>
         </div>
       ))}
-      <div aria-live="polite" className={'tip ' + (missing.length ? 'warn' : '')}>
-        {missing.length ? <TriangleAlert /> : <ShieldCheck />}
+      <Tip
+        live
+        icon={missing.length ? TriangleAlert : done ? CircleCheck : Info}
+        tone={missing.length ? 'warn' : done ? '' : 'plain'}
+      >
         <p>
-          {missing.length
-            ? t(
+          {missing.length ? (
+            <mark>
+              {t(
                 'Suspendez la transaction. Vérifiez chaque point marqué « Non ou incertain » avant de continuer.',
                 'وقف المعاملة وتأكد من كل حاجة جاوبتي عليها بلا ولا ما متأكدش.',
                 'أوقف المعاملة وتحقق من كل بند أجبته بلا أو غير متأكد.',
                 'Pause the transaction. Verify each item marked “No or unsure” before proceeding.',
-              )
-            : done
-              ? t(
-                  'Les trois points sont vérifiés selon vos réponses. Cela ne garantit pas la fiabilité de l’offre.',
-                  'حسب الأجوبة ديالك تأكدتي من التلاتة. هادشي ما كيضمنش بلي العرض مضمون.',
-                  'اكتملت البنود الثلاثة حسب إجاباتك. هذا لا يضمن موثوقية العرض.',
-                  'You confirmed all three checks. That does not guarantee the offer is legitimate.',
-                )
-              : t(
-                  'Répondez aux trois questions avant de vous engager.',
-                  'جاوب على تلاتة ديال الأسئلة قبل أي قرار.',
-                  'أجب عن الأسئلة الثلاثة قبل اتخاذ قرار.',
-                  'Answer all three questions before you commit.',
-                )}
+              )}
+            </mark>
+          ) : done ? (
+            <mark>
+              {t(
+                'Les trois points sont vérifiés selon vos réponses. Cela ne garantit pas la fiabilité de l’offre.',
+                'حسب الأجوبة ديالك تأكدتي من التلاتة. هادشي ما كيضمنش بلي العرض مضمون.',
+                'اكتملت البنود الثلاثة حسب إجاباتك. هذا لا يضمن موثوقية العرض.',
+                'You confirmed all three checks. That does not guarantee the offer is legitimate.',
+              )}
+            </mark>
+          ) : (
+            t(
+              'Répondez aux trois questions avant de vous engager.',
+              'جاوب على تلاتة ديال الأسئلة قبل أي قرار.',
+              'أجب عن الأسئلة الثلاثة قبل اتخاذ قرار.',
+              'Answer all three questions before you commit.',
+            )
+          )}
         </p>
-      </div>
+      </Tip>
       <div className="actions">
         <button className="text" onClick={() => set([])}>
           <RotateCcw />
@@ -1000,15 +1196,17 @@ function Family() {
   if (!item)
     return (
       <article className="sheet panel center">
-        <HeartHandshake className="largeIcon" />
         <h2>
-          {t('Quiz terminé', 'ساليتي الأسئلة', 'انتهى الاختبار', 'Quiz complete')} ·{' '}
-          {answers.filter((a, i) => quiz[i].correct === a).length} / {quiz.length}
+          <span>{t('Quiz terminé', 'ساليتي الأسئلة', 'انتهى الاختبار', 'Quiz complete')}</span>
+          <bdi dir="ltr">
+            {answers.filter((a, i) => quiz[i].correct === a).length} / {quiz.length}
+          </bdi>
         </h2>
-        <div className="tip">
-          <Lightbulb />
-          <p>{t(...nextStep)}</p>
-        </div>
+        <Tip>
+          <p>
+            <mark>{t(...nextStep)}</mark>
+          </p>
+        </Tip>
         <div className="actions">
           <Share text={t(...nextStep)} />
           <button
@@ -1037,24 +1235,30 @@ function Family() {
         {t('Question', 'السؤال', 'السؤال', 'Question')} {index + 1} / {quiz.length}
       </small>
       <h2>{t(...item.question)}</h2>
-      {item.options.map((o, i) => (
-        <button
-          disabled={done}
-          className={'option ' + (done && i === item.correct ? 'right' : answers[index] === i ? 'wrong' : '')}
-          key={i}
-          onClick={() => answer([...answers, i])}
-        >
-          <b>{'AB'[i]}</b>
-          {t(...o)}
-          {done && i === item.correct && <Check />}
-        </button>
-      ))}
+      {item.options.map((o, i) => {
+        const right = done && i === item.correct
+        const wrong = !right && answers[index] === i
+        return (
+          <button
+            disabled={done}
+            className={'option ' + (right ? 'right' : wrong ? 'wrong' : '')}
+            key={i}
+            onClick={() => answer([...answers, i])}
+          >
+            <b>{'AB'[i]}</b>
+            {t(...o)}
+            {right && <Check />}
+            {wrong && <X />}
+          </button>
+        )
+      })}
       {done && (
         <>
-          <div className="tip" aria-live="polite">
-            <Lightbulb />
-            <p>{tip}</p>
-          </div>
+          <Tip live>
+            <p>
+              <mark>{tip}</mark>
+            </p>
+          </Tip>
           <div className="actions">
             <Share key={index} text={tip} />
             <button className="primary" onClick={() => set(index + 1)}>
@@ -1072,13 +1276,13 @@ function Rescue() {
   const [done, set] = useState<string[]>([])
   return (
     <article className="sheet panel rescue">
-      <div className="choices">
-        {rescue.map((v, i) => (
-          <button key={i} aria-pressed={choice === i} onClick={() => select(i)}>
-            {t(...v.name)}
-          </button>
-        ))}
-      </div>
+      <Segments
+        name="choices"
+        label={t(...heads.sos[0])}
+        items={rescue.map((v) => ({ text: t(...v.name) }))}
+        value={choice}
+        onChange={select}
+      />
       {rescue[choice].steps.map((v, i) => {
         const id = choice + '-' + i
         return (
@@ -1201,24 +1405,29 @@ const heads: Record<Exclude<Page, 'scan'>, [Words, Words]> = {
     ],
   ],
 }
-function Main({ page }: { page: Page }) {
+const views = { trade: Trade, radar: Guides, family: Family, sos: Rescue, privacy: Details }
+function Sub({ page }: { page: Exclude<Page, 'scan'> }) {
   const t = useWords()
-  if (page === 'scan') return <Home />
-  const View = { trade: Trade, radar: RadarCards, family: Family, sos: Rescue, privacy: Details }[page]
+  const View = views[page]
+  useTone(page)
   return (
-    <section className={'sub ' + page + 'Page'}>
-      <div className="wrap">
-        <div className="intro">
-          <h1>{t(...heads[page][0])}</h1>
-          <p>{t(...heads[page][1])}</p>
+    <>
+      <section className="band sub">
+        <div className="split wrap">
+          <div className="intro">
+            <h1>{t(...heads[page][0])}</h1>
+            <p>{t(...heads[page][1])}</p>
+          </div>
+          <View />
         </div>
-        <View />
+      </section>
+      <div className="after wrap">
         <a className="back text" href="#scan">
           <ChevronLeft />
           {t('Retour à l’analyse', 'رجع للفحص', 'العودة للفحص', 'Back to scanner')}
         </a>
       </div>
-    </section>
+    </>
   )
 }
 function route() {
@@ -1236,12 +1445,14 @@ function App() {
     }
   })
   useEffect(() => {
-    function change() {
-      setPage(route())
-      window.scrollTo(0, 0)
+    function go() {
+      change('page', () => {
+        setPage(route())
+        window.scrollTo(0, 0)
+      })
     }
-    window.addEventListener('hashchange', change)
-    return () => window.removeEventListener('hashchange', change)
+    window.addEventListener('hashchange', go)
+    return () => window.removeEventListener('hashchange', go)
   }, [])
   useEffect(() => {
     document.documentElement.dir = lang === 1 || lang === 2 ? 'rtl' : 'ltr'
@@ -1254,16 +1465,16 @@ function App() {
   return (
     <Language.Provider value={lang}>
       <Header page={page} setLang={setLang} />
-      <main>
-        <Main key={page} page={page} />
-      </main>
-      <footer className="wrap">
-        <Logo />
-        <div>
-          <a href="#privacy">{nav[5][lang]}</a>
-          <a href="https://github.com/walidchy/aman" target="_blank" rel="noreferrer">
-            GitHub <ExternalLink />
-          </a>
+      <main>{page === 'scan' ? <Home key={page} /> : <Sub key={page} page={page} />}</main>
+      <footer>
+        <div className="wrap">
+          <Logo />
+          <div>
+            <a href="#privacy">{nav[5][lang]}</a>
+            <a href="https://github.com/walidchy/aman" target="_blank" rel="noreferrer">
+              GitHub <ExternalLink />
+            </a>
+          </div>
         </div>
       </footer>
     </Language.Provider>

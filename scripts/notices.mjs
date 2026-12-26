@@ -7,8 +7,9 @@ const bundled = [
   'jsqr',
   'tesseract.js',
   'tesseract.js-core',
-  '@fontsource-variable/manrope',
-  '@fontsource-variable/noto-sans-arabic',
+  '@fontsource-variable/atkinson-hyperlegible-next',
+  '@fontsource-variable/atkinson-hyperlegible-mono',
+  '@fontsource-variable/readex-pro',
 ]
 const notices = bundled.map((name) => {
   const dir = 'node_modules/' + name + '/'

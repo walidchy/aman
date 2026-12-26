@@ -12,9 +12,18 @@ test('a check sends no requests, persists no content and shares only advice', as
   await page.locator('.field textarea').fill(text)
   await page.locator('.scan .primary').click()
   await expect(page.locator('.verdict h2')).toHaveText('High risk')
+  await expect(page.locator('html')).toHaveAttribute('data-tone', 'stop')
   await expect(page.locator('.hosts code')).toHaveText('private.example')
-  await page.locator('.copy button').click()
-  await expect(page.locator('.copy button')).toHaveText('Advice copied')
+  await expect(page.locator('.msg')).toHaveText(text)
+  await expect(page.locator('.msg mark')).toHaveText([
+    'Urgent',
+    'payez',
+    '20 DH',
+    text.slice(text.indexOf('https')),
+  ])
+  await expect(page.locator('.msg .host')).toHaveText('private.example')
+  await page.locator('.summary .copy button').click()
+  await expect(page.locator('.summary .copy button')).toHaveText('Advice copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('private')
   expect(requests).toEqual([])
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['aman.lang'])
@@ -75,7 +84,7 @@ test('real image OCR uses a local worker and local language packs', async ({ pag
   for (const lang of ['ara', 'fra', 'eng'])
     expect(requests.some((url) => url.endsWith('/' + lang + '.traineddata.gz'))).toBeTruthy()
 })
-test('trade, rescue, guide dialog and a complete quiz', async ({ page }) => {
+test('trade, rescue, a guide opened in place and a complete quiz', async ({ page }) => {
   await page.locator('nav a[href="#trade"]').click()
   await page.locator('.choices button').nth(1).click()
   await page.locator('.pair button').nth(1).click()
@@ -84,9 +93,13 @@ test('trade, rescue, guide dialog and a complete quiz', async ({ page }) => {
   await page.locator('.step input').first().check()
   await expect(page.locator('.step input').first()).toBeChecked()
   await page.locator('nav a[href="#radar"]').click()
-  await page.locator('.guide').first().click()
-  await expect(page.locator('dialog a')).toHaveAttribute('href', /^https:\/\/consumer\.ftc\.gov\//)
-  await page.keyboard.press('Escape')
+  const guide = page.locator('.guide').first()
+  await expect(guide.locator('.more')).toHaveAttribute('inert', '')
+  await guide.locator('.row button').click()
+  await expect(guide.locator('.row button')).toHaveAttribute('aria-expanded', 'true')
+  await expect(guide.locator('.more a')).toHaveAttribute('href', /^https:\/\/consumer\.ftc\.gov\//)
+  await guide.locator('.row button').click()
+  await expect(guide.locator('.more')).toHaveAttribute('inert', '')
   await page.locator('nav a[href="#family"]').click()
   for (const correct of [1, 0, 1]) {
     await page.locator('.option').nth(correct).click()
@@ -99,6 +112,7 @@ test('French marks stay with their word and a sample keeps plain spaces', async 
   await page.locator('.samples button').nth(1).click()
   expect(await page.locator('.field textarea').inputValue()).toMatch(/^Urgent ! /)
   await page.locator('nav a[href="#trade"]').click()
+  await expect(page.locator('.question p')).toHaveCount(3)
   const ends = await page.locator('.question p').evaluateAll((all) => all.map((p) => p.textContent.slice(-2)))
   expect(ends).toEqual(['\u00a0?', '\u00a0?', '\u00a0?'])
   await page.locator('a[href="#sos"]').first().click()
@@ -124,8 +138,10 @@ test('all pages fit a small screen in four languages', async ({ page }) => {
 test('theme persists without saving the draft and switching language keeps the result', async ({ page }) => {
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'light')
+  const chrome = page.locator('meta[name="theme-color"]')
   await page.locator('.theme').click()
   await expect(html).toHaveAttribute('data-theme', 'night')
+  await expect(chrome).toHaveAttribute('content', '#16154a')
   await page.reload()
   await expect(html).toHaveAttribute('data-theme', 'night')
   await page.locator('.theme').click()
@@ -134,6 +150,8 @@ test('theme persists without saving the draft and switching language keeps the r
   await page.locator('textarea').press('Control+Enter')
   await expect(page.locator('.affected')).toHaveText(['bit.ly', 'bit.ly'])
   await expect(page.locator('.verdict h2')).toBeFocused()
+  // The browser's own bar takes the colour of the verdict.
+  await expect(chrome).toHaveAttribute('content', '#ffac52')
   await page.selectOption('select', '2')
   await expect(page.locator('.verdict h2')).toHaveText('يحتاج إلى تحقق')
   await page.locator('.result button').first().click()
@@ -149,7 +167,27 @@ test('theme persists without saving the draft and switching language keeps the r
   await page.route(/assets\/index-.*\.js$/, (route) => route.abort())
   await page.reload()
   await expect(html).toHaveAttribute('data-theme', 'light')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff')
+  await expect(chrome).toHaveAttribute('content', '#fcea44')
+})
+test('the highlight sits on the chosen option in both reading directions', async ({ page }) => {
+  const offset = async (group) => {
+    const pick = await page.locator(group + ' .pick').boundingBox()
+    const chosen = await page.locator(group + ' [aria-pressed=true]').boundingBox()
+    return Math.abs(pick.x - chosen.x) + Math.abs(pick.y - chosen.y) + Math.abs(pick.width - chosen.width)
+  }
+  await page.locator('.modes button').nth(2).click()
+  await expect.poll(() => offset('.modes')).toBeLessThan(1)
+  // The direction is applied after the first render, so start again with Arabic already saved.
+  await page.selectOption('.language select', '2')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await expect.poll(() => offset('.modes')).toBeLessThan(1)
+  await page.locator('.modes button').nth(3).click()
+  await expect.poll(() => offset('.modes')).toBeLessThan(1)
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.locator('nav a[href="#trade"]').click()
+  await page.locator('.choices button').nth(3).click()
+  await expect.poll(() => offset('.choices')).toBeLessThan(1)
 })
 test('pasted QR image is reviewed locally and never opens the address', async ({ page, context }) => {
   const address = 'https://shop.example/private'
@@ -223,14 +261,15 @@ test('a copied tip is reset on language change and clipboard denial has a fallba
   context,
 }) => {
   await context.grantPermissions(['clipboard-write'])
+  const copy = page.locator('.summary .copy')
   await page.locator('.samples button').first().click()
   await page.locator('.scan .primary').click()
-  await page.locator('.copy button').click()
-  await expect(page.locator('.copy button')).toHaveText('Advice copied')
+  await copy.locator('button').click()
+  await expect(copy.locator('button')).toHaveText('Advice copied')
   await page.selectOption('.language select', '1')
-  await expect(page.locator('.copy button')).toHaveText('نسخ النصيحة')
+  await expect(copy.locator('button')).toHaveText('نسخ النصيحة')
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
-  await page.locator('.copy button').click()
-  await expect(page.locator('.copy textarea')).toBeVisible()
-  await expect(page.locator('.copy textarea')).not.toHaveValue(/livraison\.example/)
+  await copy.locator('button').click()
+  await expect(copy.locator('textarea')).toBeVisible()
+  await expect(copy.locator('textarea')).not.toHaveValue(/livraison\.example/)
 })
