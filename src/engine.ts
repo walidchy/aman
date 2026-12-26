@@ -3,7 +3,7 @@ import { relatedGuide } from './match.ts'
 export const LIMIT = 4000
 export type Mode = 'message' | 'link' | 'image' | 'qr'
 export type Level = 'stop' | 'check' | 'unknown'
-const patterns = {
+export const patterns = {
   secret:
     /\b(?:one time (?:code|password|passcode)|(?:security|login|verification|confirmation|authentication) code|passcode|otp|cvv|cvc|pin|password|mot de passe|code (?:secret|sms|recu|de (?:validation|verification|confirmation|securite|connexion))|(?:t?sift|t?seft|3ti|donne|envoy|send)\w* (?:(?:li|lia|liya|lya|moi|le|the|had|dak|ton|votre) ){0,4}l?(?:code|kod)(?! postal))\b|رمز (?:التحقق|التاكيد|التفعيل|المرور)|(?:الرقم السري|النمره السريه|الكود السري)|كلم[هة] (?:السر|المرور)|(?:صيفط|عطي|ارسل|ابعث|سيفط).{0,18}(?:كود|رمز)|كود (?:التاكيد|التحقق|لي وصلك)/,
   card: /\b(?:carte (?:bancaire|bleue)|card (?:number|details)|numero de carte|donnees bancaires|cin|coordonnees bancaires|rib)\b|بطاق[هة] (?:التعريف|البنك|الائتمان)|معلوماتك البنكيه|رقم البطاقه/,
@@ -15,6 +15,9 @@ const patterns = {
     /\b(?:anydesk|teamviewer|acces a distance|remote access|partage\w* (?:ton|votre) ecran)\b|شارك.{0,8}الشاشه|التحكم عن بعد/,
   trap: /\b(?:no interview|without an interview|recruitment fee|before (?:the )?(?:viewing|delivery)|sans (?:visite|entretien)|avant (?:la )?visite|avant livraison|qbel (?:ma |l)?(?:visite|tchof)|hors (?:de la )?plateforme|frais (?:de )?(?:dossier|recrutement|formation))\b|قبل (?:الزياره|ما تشوف|المعاينه)|بلا مقابله|مصاريف التسجيل/,
 }
+// A written sum in a common currency counts as a payment mention.
+export const amount =
+  /(?:[$€£₹¥]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:usd|eur|gbp|inr|cad|aud|dollars?|euros?|pounds?)\b|\d\s?[$€£₹¥])/
 export type Signal =
   | keyof typeof patterns
   | 'short'
@@ -55,7 +58,7 @@ const references = [
   'dgssi.gov.ma',
 ]
 const inside = (host: string, domain: string) => host === domain || host.endsWith('.' + domain)
-function normalize(raw: string) {
+export function normalize(raw: string) {
   return raw
     .toLowerCase()
     .normalize('NFKD')
@@ -66,7 +69,7 @@ function normalize(raw: string) {
     .replace(/\s+/g, ' ')
     .trim()
 }
-const web =
+export const web =
   /(?:https?:\/\/|www\.)[^\s<>"']+|(?:[\p{L}\p{N}_-]+\.)+(?:\p{L}{2,63}|xn--[\w-]+)(?::\d+)?(?:[/?#][^\s<>"']*)?/giu
 export function parseAddress(value: string) {
   if (!value || /[\s<>]/.test(value) || /^(?!https?:)[a-z][a-z\d+.-]*:(?!\d)/i.test(value)) return
@@ -131,12 +134,7 @@ export function inspect(raw: string, mode: Mode = 'message') {
   for (const [key, regex] of Object.entries(patterns)) {
     if (regex.test(message)) add(key as keyof typeof patterns)
   }
-  if (
-    /(?:[$€£₹¥]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:usd|eur|gbp|inr|cad|aud|dollars?|euros?|pounds?)\b|\d\s?[$€£₹¥])/.test(
-      message,
-    )
-  )
-    add('pay')
+  if (amount.test(message)) add('pay')
   if (hosts.size) add('link')
   const severe: Signal[] = ['secret', 'remote', 'mask', 'lookalike', 'file', 'unsafe']
   const stop =
