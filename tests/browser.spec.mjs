@@ -23,6 +23,7 @@ test('a check sends no requests, persists no content and shares only advice', as
 })
 test('link validation, editing and reset', async ({ page }) => {
   await page.locator('.modes button').nth(1).click()
+  expect(await page.locator('.modes').evaluate((m) => getComputedStyle(m).getPropertyValue('--at'))).toBe('1')
   await page.locator('textarea').fill('not a link')
   await page.locator('.primary').click()
   await expect(page.getByRole('alert')).toBeVisible()
@@ -99,7 +100,7 @@ test('French marks stay with their word and a sample keeps plain spaces', async 
   const ends = await page.locator('.question p').evaluateAll((all) => all.map((p) => p.textContent.slice(-2)))
   expect(ends).toEqual(['\u00a0?', '\u00a0?', '\u00a0?'])
   await page.locator('a[href="#sos"]').first().click()
-  expect(await page.locator('h1').textContent()).toBe('Que faire maintenant\u00a0?')
+  await expect.poll(() => page.locator('h1').textContent()).toBe('Que faire maintenant\u00a0?')
 })
 test('all pages fit a small screen in three languages', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
@@ -138,6 +139,11 @@ test('theme persists without saving the draft and switching language keeps the r
     'aman.lang': '2',
     'aman.theme': 'light',
   })
+  // The saved appearance is applied by its own small script, before the app has loaded.
+  await page.route(/assets\/index-.*\.js$/, (route) => route.abort())
+  await page.reload()
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff')
 })
 test('pasted QR image is reviewed locally and never opens the address', async ({ page, context }) => {
   const address = 'https://shop.example/private'
