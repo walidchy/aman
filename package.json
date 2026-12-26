@@ -1,0 +1,39 @@
+{
+  "name": "aman",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/notices.mjs",
+    "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo && node scripts/notices.mjs dist-demo",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource-variable/noto-sans-arabic": "6.0.0",
+    "@fontsource/dm-serif-display": "6.0.0",
+    "@tesseract.js-data/ara": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
+    "jsqr": "1.4.0",
+    "lucide-react": "0.577.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tesseract.js": "6.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "prettier": "3.10.3",
+    "qrcode": "1.5.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
