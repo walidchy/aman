@@ -82,3 +82,52 @@ test('each warning names the affected hosts once and omits sensitive URL data', 
   assert.deepEqual(r.affected.file, ['shop.example'])
   assert.doesNotMatch(JSON.stringify(r), /private|abc|xyz|apk/)
 })
+
+test('recognize common requests for a private code in Darija and French', () => {
+  for (const text of [
+    'sift liya lcode li wslek',
+    'sift lia dak lcode',
+    '3tini lkod',
+    'صيفط ليا النمرة السرية',
+    'Votre code de sécurité',
+  ]) {
+    assert.equal(inspect(text).level, 'stop', text)
+  }
+  for (const text of ['Envoyez le code postal', 'sift liya code postal', 'Code de la route']) {
+    assert.equal(inspect(text).signals.includes('secret'), false, text)
+  }
+})
+test('mixed Arabic and Latin amounts are handled consistently', () => {
+  for (const amount of ['15', '١٥', '۱۵']) assert.equal(inspect('Urgent ' + amount + ' MAD').level, 'stop')
+})
+test('malformed host labels give a clear validation error', () => {
+  for (const bad of [
+    '-shop.example',
+    'shop-.example',
+    'https://.example.org',
+    'https://.',
+    'https://' + 'z'.repeat(64) + '.example',
+  ])
+    assert.throws(() => inspect(bad, 'link'), /url/, bad)
+  assert.equal(inspect('https://xn--exmple-cua.org/', 'link').level, 'check')
+})
+
+test('English checks work across currencies, payment, verification and rental requests', () => {
+  for (const text of [
+    'Pay $10 immediately',
+    'Final notice. €29 due now',
+    'Send the verification code',
+    'Pay a deposit before the viewing',
+    'Your account is suspended. Visit https://login.example',
+    'You won £50. Pay a fee now',
+  ])
+    assert.equal(inspect(text).level, 'stop', text)
+  assert.equal(inspect('A parcel delivery tracking number').guide, 2)
+  assert.equal(inspect('See you at the library').level, 'unknown')
+})
+
+test('brand checks distinguish full domain labels from letter sequences', () => {
+  assert.equal(inspect('https://paypal.com.example/login').level, 'stop')
+  for (const link of ['https://secure.paypal.com', 'https://meetups.com', 'https://apple.company.example'])
+    assert.ok(!inspect(link).signals.includes('lookalike'))
+})

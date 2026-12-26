@@ -2,31 +2,37 @@
 // Each group follows a Radar guide, with hand-written multilingual phrases.
 const topics = [
   [
+    'traffic violation parking ticket penalty road fine',
     'amende routière infraction au code de la route contravention pénalité',
     'مخالفة السير غرامة السرعة مخالفات الطريق',
     'moukhalafa gharama radar triq',
   ],
   [
+    'bank suspicious account card payment verification code login',
     'banque conseiller bancaire code de validation carte bancaire code sms otp compte suspendu',
     'مستشار بنكي البنك حسابك البنكي الكود السري رمز التحقق',
     'lbank lbanque compte dyalk code secret',
   ],
   [
+    'parcel delivery shipping package tracking courier',
     'livraison colis bloqué colis en attente frais de livraison adresse postale transporteur',
     'الطرد التوصيل مصاريف الشحن الكولي ديالك',
     'colis dyalk livraison colis dialek khles transport',
   ],
   [
+    'social benefits public service identity documents',
     'aide sociale directe allocation soutien familial',
     'الدعم الاجتماعي المباشر دعم الأسر الإعانة',
     'da3m ijtima3i da3m l2ossar',
   ],
   [
+    'rent apartment viewing property landlord deposit lease',
     'appartement à louer propriétaire caution visite logement loyer location immobilière',
     'الكراء الشقة تسبيق الكرا زيارة الشقة السكن',
     'kra dar tsbi9 lkra appartement lkray',
   ],
   [
+    'job recruiter recruitment salary employment interview application fee',
     'emploi offre recrutement entretien embauche salaire candidature contrat de travail',
     'التوظيف مقابلة عمل عرض عمل خدمة مصاريف التسجيل',
     'khedma khdma salaire recrutement entretien',

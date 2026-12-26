@@ -27,7 +27,7 @@ export async function readImage(file: File, qr: boolean, onProgress: (value: num
     let timer: ReturnType<typeof setTimeout> | undefined
     let stopped = false
     const recognize = async () => {
-      const worker = await createWorker(['fra', 'ara'], OEM.LSTM_ONLY, {
+      const worker = await createWorker(['eng', 'fra', 'ara'], OEM.LSTM_ONLY, {
         workerPath: path + 'worker.min.js',
         workerBlobURL: false,
         corePath: path + 'core.js',

@@ -11,10 +11,10 @@ test('a check sends no requests, persists no content and shares only advice', as
   const text = 'Urgent, payez 20 DH sur https://private.example/my-secret'
   await page.locator('.field textarea').fill(text)
   await page.locator('.scan .primary').click()
-  await expect(page.locator('.verdict h2')).toHaveText('Risque élevé')
+  await expect(page.locator('.verdict h2')).toHaveText('High risk')
   await expect(page.locator('.hosts code')).toHaveText('private.example')
   await page.locator('.copy button').click()
-  await expect(page.locator('.copy button')).toHaveText('Conseil copié')
+  await expect(page.locator('.copy button')).toHaveText('Advice copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('private')
   expect(requests).toEqual([])
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['aman.lang'])
@@ -23,7 +23,7 @@ test('a check sends no requests, persists no content and shares only advice', as
 })
 test('link validation, editing and reset', async ({ page }) => {
   await page.locator('.modes button').nth(1).click()
-  expect(await page.locator('.modes').evaluate((m) => getComputedStyle(m).getPropertyValue('--at'))).toBe('1')
+  await expect(page.locator('.modes button').nth(1)).toHaveAttribute('aria-pressed', 'true')
   await page.locator('textarea').fill('not a link')
   await page.locator('.primary').click()
   await expect(page.getByRole('alert')).toBeVisible()
@@ -70,9 +70,10 @@ test('real image OCR uses a local worker and local language packs', async ({ pag
     .setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   await expect(page.locator('textarea')).toHaveValue(/URGENT/i, { timeout: 30000 })
   await page.locator('.primary').click()
-  await expect(page.locator('.verdict h2')).toHaveText('Risque élevé')
+  await expect(page.locator('.verdict h2')).toHaveText('High risk')
   expect(requests.every((url) => url.startsWith('http://127.0.0.1:4180/'))).toBeTruthy()
-  expect(requests.some((url) => url.endsWith('/ara.traineddata.gz'))).toBeTruthy()
+  for (const lang of ['ara', 'fra', 'eng'])
+    expect(requests.some((url) => url.endsWith('/' + lang + '.traineddata.gz'))).toBeTruthy()
 })
 test('trade, rescue, guide dialog and a complete quiz', async ({ page }) => {
   await page.locator('nav a[href="#trade"]').click()
@@ -84,7 +85,7 @@ test('trade, rescue, guide dialog and a complete quiz', async ({ page }) => {
   await expect(page.locator('.step input').first()).toBeChecked()
   await page.locator('nav a[href="#radar"]').click()
   await page.locator('.guide').first().click()
-  await expect(page.locator('dialog a')).toHaveAttribute('href', /^https:\/\/www.dgssi.gov.ma/)
+  await expect(page.locator('dialog a')).toHaveAttribute('href', /^https:\/\/consumer\.ftc\.gov\//)
   await page.keyboard.press('Escape')
   await page.locator('nav a[href="#family"]').click()
   for (const correct of [1, 0, 1]) {
@@ -94,6 +95,7 @@ test('trade, rescue, guide dialog and a complete quiz', async ({ page }) => {
   await expect(page.locator('.panel h2')).toContainText('3 / 3')
 })
 test('French marks stay with their word and a sample keeps plain spaces', async ({ page }) => {
+  await page.selectOption('select', '0')
   await page.locator('.samples button').nth(1).click()
   expect(await page.locator('.field textarea').inputValue()).toMatch(/^Urgent ! /)
   await page.locator('nav a[href="#trade"]').click()
@@ -102,11 +104,11 @@ test('French marks stay with their word and a sample keeps plain spaces', async 
   await page.locator('a[href="#sos"]').first().click()
   await expect.poll(() => page.locator('h1').textContent()).toBe('Que faire maintenant\u00a0?')
 })
-test('all pages fit a small screen in three languages', async ({ page }) => {
+test('all pages fit a small screen in four languages', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
-  for (const lang of [0, 1, 2]) {
+  for (const lang of [3, 0, 1, 2]) {
     await page.selectOption('.language select', String(lang))
-    await expect(page.locator('html')).toHaveAttribute('dir', lang ? 'rtl' : 'ltr')
+    await expect(page.locator('html')).toHaveAttribute('dir', lang === 1 || lang === 2 ? 'rtl' : 'ltr')
     for (const anchor of ['scan', 'trade', 'radar', 'family', 'sos', 'privacy']) {
       await page
         .locator('a[href="#' + anchor + '"]')
@@ -121,6 +123,10 @@ test('all pages fit a small screen in three languages', async ({ page }) => {
 
 test('theme persists without saving the draft and switching language keeps the result', async ({ page }) => {
   const html = page.locator('html')
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await page.locator('.theme').click()
+  await expect(html).toHaveAttribute('data-theme', 'night')
+  await page.reload()
   await expect(html).toHaveAttribute('data-theme', 'night')
   await page.locator('.theme').click()
   await expect(html).toHaveAttribute('data-theme', 'light')
@@ -164,4 +170,67 @@ test('pasted QR image is reviewed locally and never opens the address', async ({
   await paste()
   await expect(page.locator('textarea')).toHaveValue('changed')
   await expect(page).toHaveURL('http://127.0.0.1:4180/')
+})
+
+test('a delayed clipboard read cannot replace text entered in the meantime', async ({ page }) => {
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        readText: () =>
+          new Promise((resolve) => {
+            window.finishPaste = resolve
+          }),
+      },
+    }),
+  )
+  await page.locator('.paste').click()
+  await page.locator('textarea').fill('My draft')
+  await page.evaluate(() => window.finishPaste('old text'))
+  await expect(page.locator('textarea')).toHaveValue('My draft')
+})
+test('validate the draft immediately, then recover in the same editor', async ({ page }) => {
+  const field = page.locator('.field textarea')
+  await page.locator('.scan .primary').click()
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await field.fill('x'.repeat(4001))
+  await expect(page.getByRole('alert')).toContainText('4,000')
+  await expect(page.locator('.scan .primary')).toBeDisabled()
+  await field.fill('sift liya lcode li wslek')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.locator('.scan .primary').click()
+  await expect(page.locator('.verdict h2')).toHaveText('High risk')
+  await page.locator('.sectionHead button').nth(1).click()
+  await expect(field).toHaveValue('')
+})
+test('an invalid image does not block a second scan or trigger navigation', async ({ page }) => {
+  await page.locator('.modes button').nth(3).click()
+  const file = page.locator('input[type=file]')
+  await file.setInputFiles({ name: 'file.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') })
+  await expect(page.getByRole('alert')).toContainText('JPG')
+  await file.setInputFiles({ name: 'file.png', mimeType: 'image/png', buffer: Buffer.from('bad png') })
+  await expect(page.getByRole('alert')).toContainText('QR')
+  await file.setInputFiles({
+    name: 'code.png',
+    mimeType: 'image/png',
+    buffer: await QRCode.toBuffer('https://test.example'),
+  })
+  await expect(page.locator('textarea')).toHaveValue('https://test.example')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+test('a copied tip is reset on language change and clipboard denial has a fallback', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-write'])
+  await page.locator('.samples button').first().click()
+  await page.locator('.scan .primary').click()
+  await page.locator('.copy button').click()
+  await expect(page.locator('.copy button')).toHaveText('Advice copied')
+  await page.selectOption('.language select', '1')
+  await expect(page.locator('.copy button')).toHaveText('نسخ النصيحة')
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await page.locator('.copy button').click()
+  await expect(page.locator('.copy textarea')).toBeVisible()
+  await expect(page.locator('.copy textarea')).not.toHaveValue(/livraison\.example/)
 })

@@ -5,15 +5,15 @@ export type Mode = 'message' | 'link' | 'image' | 'qr'
 export type Level = 'stop' | 'check' | 'unknown'
 const patterns = {
   secret:
-    /\b(?:otp|cvv|cvc|pin|password|mot de passe|code (?:secret|sms|recu|de (?:validation|verification|confirmation))|(?:t?sift|t?seft|3ti|donne|envoy|send)\w* (?:li |lia |moi |le |the |had |ton |votre |l){0,3}code)\b|رمز (?:التحقق|التاكيد|التفعيل|المرور)|الرقم السري|كلم[هة] (?:السر|المرور)|(?:صيفط|عطي|ارسل|ابعث|سيفط).{0,18}(?:كود|رمز)|كود (?:التاكيد|التحقق|لي وصلك)/,
+    /\b(?:one time (?:code|password|passcode)|(?:security|login|verification|confirmation|authentication) code|passcode|otp|cvv|cvc|pin|password|mot de passe|code (?:secret|sms|recu|de (?:validation|verification|confirmation|securite|connexion))|(?:t?sift|t?seft|3ti|donne|envoy|send)\w* (?:(?:li|lia|liya|lya|moi|le|the|had|dak|ton|votre) ){0,4}l?(?:code|kod)(?! postal))\b|رمز (?:التحقق|التاكيد|التفعيل|المرور)|(?:الرقم السري|النمره السريه|الكود السري)|كلم[هة] (?:السر|المرور)|(?:صيفط|عطي|ارسل|ابعث|سيفط).{0,18}(?:كود|رمز)|كود (?:التاكيد|التحقق|لي وصلك)/,
   card: /\b(?:carte (?:bancaire|bleue)|card (?:number|details)|numero de carte|donnees bancaires|cin|coordonnees bancaires|rib)\b|بطاق[هة] (?:التعريف|البنك|الائتمان)|معلوماتك البنكيه|رقم البطاقه/,
-  rush: /\b(?:urgent\w*|immediat\w*|derni(?:er|ere) (?:chance|rappel|avis)|maintenant|expire\w*|suspend\w*|bloque\w*|vite|now|today|asap|daba|db|deghya|zerb|24h)\b|دابا|بسرعه|فورا|حالا|عاجل|سيتم (?:توقيف|تعليق|حظر)|غادي يتبلوكا/,
-  pay: /\b(?:pay(?:ez|er|ment)?|regle[rz]|paiement|frais|acompte|avance|depot|virement|verse[rz]|transfe(?:re[rz]|r)|caution|deposit|kh(?:a)?ll?e?s\w*|(?:seft|sift)\w* .{0,18}(?:dh|mad|dhs|flous)|\d+\s?(?:dh|mad|dhs|dirhams?))\b|تسبيق|تحويل|دفع|خلص|عربون|رسوم|درهم|الفلوس/,
+  rush: /\b(?:urgent\w*|immediately|suspended|locked|last chance|final notice|within \d+ hours?|immediat\w*|derni(?:er|ere) (?:chance|rappel|avis)|maintenant|expire\w*|suspend\w*|bloque\w*|vite|now|today|asap|daba|db|deghya|zerb|24h)\b|دابا|بسرعه|فورا|حالا|عاجل|سيتم (?:توقيف|تعليق|حظر)|غادي يتبلوكا/,
+  pay: /\b(?:pay(?:ez|er|ment)?|fees?|wire transfer|refund|gift cards?|processing charge|regle[rz]|paiement|frais|acompte|avance|depot|virement|verse[rz]|transfe(?:re[rz]|r)|caution|deposit|kh(?:a)?ll?e?s\w*|(?:seft|sift)\w* .{0,18}(?:dh|mad|dhs|flous)|\d+\s?(?:dh|mad|dhs|dirhams?))\b|تسبيق|تحويل|دفع|خلص|عربون|رسوم|درهم|الفلوس/,
   prize:
-    /\b(?:felicitations|gagne[rz]?|gagnant\w*|cadeau|tirage au sort|loterie|rbe7ti|rb7ti|prize|winner|reward)\b|مبروك|ربحتي|جائزه|فزت/,
+    /\b(?:felicitations|gagne[rz]?|gagnant\w*|cadeau|tirage au sort|loterie|rbe7ti|rb7ti|prize|winner|you won|reward)\b|مبروك|ربحتي|جائزه|فزت/,
   remote:
     /\b(?:anydesk|teamviewer|acces a distance|remote access|partage\w* (?:ton|votre) ecran)\b|شارك.{0,8}الشاشه|التحكم عن بعد/,
-  trap: /\b(?:sans (?:visite|entretien)|avant (?:la )?visite|avant livraison|qbel (?:ma |l)?(?:visite|tchof)|hors (?:de la )?plateforme|frais (?:de )?(?:dossier|recrutement|formation))\b|قبل (?:الزياره|ما تشوف|المعاينه)|بلا مقابله|مصاريف التسجيل/,
+  trap: /\b(?:no interview|without an interview|recruitment fee|before (?:the )?(?:viewing|delivery)|sans (?:visite|entretien)|avant (?:la )?visite|avant livraison|qbel (?:ma |l)?(?:visite|tchof)|hors (?:de la )?plateforme|frais (?:de )?(?:dossier|recrutement|formation))\b|قبل (?:الزياره|ما تشوف|المعاينه)|بلا مقابله|مصاريف التسجيل/,
 }
 export type Signal =
   | keyof typeof patterns
@@ -40,13 +40,27 @@ const shorteners = [
   'shorturl.at',
   'rebrand.ly',
 ]
-const references = ['amendes.justice.gov.ma', 'asd.ma', 'dgssi.gov.ma']
+// A small set of commonly imitated names, not a list of trusted sites.
+const references = [
+  'paypal.com',
+  'apple.com',
+  'microsoft.com',
+  'google.com',
+  'amazon.com',
+  'dhl.com',
+  'ups.com',
+  'fedex.com',
+  'amendes.justice.gov.ma',
+  'asd.ma',
+  'dgssi.gov.ma',
+]
 const inside = (host: string, domain: string) => host === domain || host.endsWith('.' + domain)
 function normalize(raw: string) {
   return raw
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[\p{M}\u0640\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu, '')
+    .replace(/[٠-٩۰-۹]/g, (n) => String(n.charCodeAt(0) & 15))
     .replace(/ة/g, 'ه')
     .replace(/[’'_-]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -61,7 +75,12 @@ export function parseAddress(value: string) {
     if (
       !['http:', 'https:'].includes(url.protocol) ||
       !/[.:]/.test(url.hostname) ||
-      url.hostname.includes('..')
+      url.hostname.includes('..') ||
+      (!url.hostname.startsWith('[') &&
+        url.hostname
+          .replace(/\.$/, '')
+          .split('.')
+          .some((part) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)))
     )
       return
     return url
@@ -104,13 +123,20 @@ export function inspect(raw: string, mode: Mode = 'message') {
     if (shorteners.some((s) => inside(host, s))) flag('short')
     if (/^\d+(?:\.\d+){3}$|^\[/.test(host)) flag('ip')
     if (host.includes('xn--')) flag('encoded')
-    if (references.some((r) => host.includes(r) && !inside(host, r))) flag('lookalike')
+    if (references.some((r) => ('.' + host + '.').includes('.' + r + '.') && !inside(host, r)))
+      flag('lookalike')
     if (/\.(apk|exe|scr|bat|cmd|msi|dmg|js)$/i.test(target.pathname)) flag('file')
   }
   const message = normalize(input.replace(web, ' '))
   for (const [key, regex] of Object.entries(patterns)) {
     if (regex.test(message)) add(key as keyof typeof patterns)
   }
+  if (
+    /(?:[$€£₹¥]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:usd|eur|gbp|inr|cad|aud|dollars?|euros?|pounds?)\b|\d\s?[$€£₹¥])/.test(
+      message,
+    )
+  )
+    add('pay')
   if (hosts.size) add('link')
   const severe: Signal[] = ['secret', 'remote', 'mask', 'lookalike', 'file', 'unsafe']
   const stop =
