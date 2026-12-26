@@ -71,9 +71,11 @@ import './style.css'
 import './night.css'
 
 const Language = createContext<Locale>(0)
+// French sets a space before ? ! : ; and inside « ». Keep each mark on the line of its word.
+const tie = (s: string) => s.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
 const useWords = () => {
   const l = useContext(Language)
-  return (...words: Words) => words[l]
+  return (...words: Words) => (l ? words[l] : tie(words[0]))
 }
 const pages = ['scan', 'trade', 'radar', 'family', 'sos', 'privacy'] as const
 type Page = (typeof pages)[number]
@@ -370,6 +372,7 @@ const errors: Record<string, Words> = {
 }
 function Scanner() {
   const t = useWords()
+  const locale = useContext(Language)
   const [mode, setMode] = useState<Mode>('message')
   const [text, setText] = useState('')
   const [error, setError] = useState('')
@@ -638,7 +641,7 @@ function Scanner() {
                               'http://amendes.justice.gov.ma.example/',
                               'https://jobs.example@offers.example',
                             ][i]
-                          : t(...ex.text),
+                          : ex.text[locale],
                       )
                       input.current?.focus()
                     }}

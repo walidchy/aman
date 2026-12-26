@@ -92,6 +92,15 @@ test('trade, rescue, guide dialog and a complete quiz', async ({ page }) => {
   }
   await expect(page.locator('.panel h2')).toContainText('3 / 3')
 })
+test('French marks stay with their word and a sample keeps plain spaces', async ({ page }) => {
+  await page.locator('.samples button').nth(1).click()
+  expect(await page.locator('.field textarea').inputValue()).toMatch(/^Urgent ! /)
+  await page.locator('nav a[href="#trade"]').click()
+  const ends = await page.locator('.question p').evaluateAll((all) => all.map((p) => p.textContent.slice(-2)))
+  expect(ends).toEqual(['\u00a0?', '\u00a0?', '\u00a0?'])
+  await page.locator('a[href="#sos"]').first().click()
+  expect(await page.locator('h1').textContent()).toBe('Que faire maintenant\u00a0?')
+})
 test('all pages fit a small screen in three languages', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   for (const lang of [0, 1, 2]) {
