@@ -17,7 +17,11 @@ import {
   ChevronDown,
   type LucideIcon,
   LockKeyhole,
-  ChevronLeft,
+  ClipboardPaste,
+  ScanSearch,
+  WalletCards,
+  BookOpenText,
+  MessageCircleQuestionMark,
   Copy,
   Check,
   UploadCloud,
@@ -47,7 +51,7 @@ import {
   type Words,
 } from './content.ts'
 import { inspect, LIMIT, type Level, type Mode, type Report, type Signal } from './engine.ts'
-import { annotate, kinds } from './marks.ts'
+import { annotate, kinds, type Kind } from './marks.ts'
 import { readImage } from './readImage.ts'
 import { glaze, mountWall, type Tone } from './wall.ts'
 import './style.css'
@@ -69,6 +73,8 @@ const nav: Words[] = [
   ['SOS', 'نجدة', 'نجدة', 'Get help'],
   ['Confidentialité', 'الخصوصية', 'الخصوصية', 'Privacy'],
 ]
+// Drawn on the tab bar of a phone only. Words are enough in the wide header.
+const tabs: LucideIcon[] = [ScanSearch, WalletCards, BookOpenText, MessageCircleQuestionMark]
 const modes: Mode[] = ['message', 'link', 'image', 'qr']
 const labels: Words[] = [
   ['Message', 'ميساج', 'رسالة', 'Message'],
@@ -157,8 +163,9 @@ function Header({ page, setLang }: { page: Page; setLang: (l: Locale) => void })
       <div className="bar wrap">
         <Logo />
         <nav aria-label={t('Navigation', 'القائمة', 'القائمة', 'Navigation')}>
-          {pages.slice(0, 4).map((p, i) => (
-            <a key={p} href={'#' + p} aria-current={page === p ? 'page' : undefined}>
+          {tabs.map((Icon, i) => (
+            <a key={pages[i]} href={'#' + pages[i]} aria-current={page === pages[i] ? 'page' : undefined}>
+              <Icon />
               {nav[i][l]}
             </a>
           ))}
@@ -423,16 +430,26 @@ function Result({
         <div className="actions">
           <Share text={'AMAN · ' + (related ? t(...related.tip) : advice)} />
           <a href="#sos" className="secondary">
-            {t('J’ai déjà agi', 'درت شي خطوة', 'سبق أن تصرفت', 'I already took action')}
+            {t('J’ai cliqué ou payé', 'راه كليكيت ولا خلصت', 'ضغطت أو دفعت', 'I already clicked or paid')}
           </a>
         </div>
         <p className="fine">{t(...caution)}</p>
       </div>
       <section className="findings sheet">
-        <div className="wrap">
+        <div className="split wrap">
           <div className="evidence">
             <h3>{t(...labels[modes.indexOf(mode)])}</h3>
             <Marked text={text} mode={mode} />
+            {report.hosts.length > 0 && (
+              <div className="hosts">
+                <h3>{t('Vraie adresse', 'العنوان الحقيقي', 'العنوان الحقيقي', 'Real address')}</h3>
+                {report.hosts.map((host) => (
+                  <code key={host} dir="ltr">
+                    {host}
+                  </code>
+                ))}
+              </div>
+            )}
           </div>
           <div className="notes">
             {reasons.length > 0 && (
@@ -444,62 +461,44 @@ function Result({
                     'ما يستدعي انتباهك',
                     'What we found',
                   )}
-                  <span className="count">{reasons.length}</span>
                 </h3>
                 <ul className="reasons">
                   {reasons.map((key) => (
                     <li key={key} data-kind={kinds[key]}>
-                      <div>
-                        {t(...signals[key])}
-                        {report.hosts.length > 1 &&
-                          report.affected[key]?.map((host) => (
-                            <code className="affected" dir="ltr" key={host}>
-                              {host}
-                            </code>
-                          ))}
-                      </div>
+                      {t(...signals[key])}
+                      {report.hosts.length > 1 &&
+                        report.affected[key]?.map((host) => (
+                          <code className="affected" dir="ltr" key={host}>
+                            {host}
+                          </code>
+                        ))}
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            {report.hosts.length > 0 && (
-              <div className="hosts">
-                <h3>
-                  {t(
-                    'Hôtes détectés, sans ouvrir les liens',
-                    'المواقع اللي لقينا بلا ما نفتحوها',
-                    'أسماء المضيفين دون فتح الروابط',
-                    'Domains found without opening links',
-                  )}
-                </h3>
-                {report.hosts.map((host) => (
-                  <code key={host} dir="ltr">
-                    {host}
-                  </code>
-                ))}
-              </div>
-            )}
             {related && (
-              <Tip tone="related">
-                <b>
-                  <span>{t('Conseil associé', 'نصيحة ليك', 'نصيحة مرتبطة', 'Next step')}</span>
-                  {t(...related.title)}
-                </b>
-                <p>{t(...related.tip)}</p>
-              </Tip>
+              <>
+                <h3>{t('Que faire', 'شنو تدير', 'ماذا تفعل', 'What to do')}</h3>
+                <Tip>
+                  <p>{t(...related.tip)}</p>
+                </Tip>
+              </>
             )}
             {!reasons.length && (
-              <Tip tone="plain">
-                <p>
-                  {t(
-                    'AMAN repère certains indices dans le texte. L’identité de l’expéditeur reste à vérifier.',
-                    'أمان كيقلب على علامات فالنص. خاصك تتأكد من هوية اللي صيفط الميساج.',
-                    'يبحث أمان عن مؤشرات في النص. تحقّق من هوية المرسل.',
-                    'These checks only cover known warning signs. Verify the sender independently.',
-                  )}
-                </p>
-              </Tip>
+              <>
+                <h3>{t('À savoir', 'خاصك تعرف', 'للعلم', 'Keep in mind')}</h3>
+                <Tip tone="plain">
+                  <p>
+                    {t(
+                      'AMAN repère certains indices dans le texte. L’identité de l’expéditeur reste à vérifier.',
+                      'أمان كيقلب على علامات فالنص. خاصك تتأكد من هوية اللي صيفط الميساج.',
+                      'يبحث أمان عن مؤشرات في النص. تحقّق من هوية المرسل.',
+                      'These checks only cover known warning signs. Verify the sender independently.',
+                    )}
+                  </p>
+                </Tip>
+              </>
             )}
           </div>
         </div>
@@ -557,70 +556,58 @@ const linkLabels: Words[] = [
   ['Fausse amende', 'غرامة مزيفة', 'غرامة مزيفة', 'Traffic fine'],
   ['Site masqué', 'موقع مخبي', 'موقع مخفي', 'Hidden domain'],
 ]
-// What a first visit should know, shown with the marks a report uses.
-const shows: { title: Words; text: Words }[] = [
+// The key to the marks, in the order a report lists them.
+const key: { kind: Kind; title: Words; text: Words }[] = [
   {
-    title: [
-      'Pression, paiement, codes',
-      'الزربة، الفلوس والكود',
-      'الضغط والدفع والرموز',
-      'Pressure, payments and codes',
-    ],
+    kind: 'private',
+    title: ['Codes et mots de passe', 'الكود وكلمة السر', 'الرموز وكلمات المرور', 'Codes and passwords'],
     text: [
-      'Les mots qui vous pressent, réclament de l’argent ou un code sont marqués dans le message.',
-      'الكلمات اللي كتزربك ولا كتطلب الفلوس ولا الكود كيتعلّمو فالميساج.',
-      'تُعلَّم في الرسالة الكلمات التي تستعجلك أو تطلب مالًا أو رمزًا.',
-      'Words that rush you, ask for money or want a code are marked in the message.',
+      'Gardez-les pour vous, peu importe qui les demande.',
+      'ما تعطيهم لحتى واحد، شكون ما كان.',
+      'لا تشاركها مع أحد مهما كان الطالب.',
+      'Keep these to yourself, whoever asks.',
     ],
   },
   {
+    kind: 'push',
+    title: ['Pression et argent', 'الزربة والفلوس', 'الاستعجال والمال', 'Pressure and money'],
+    text: [
+      'Des mots qui vous pressent ou vous poussent à payer.',
+      'كلمات كتزربك ولا كتدفعك تخلص.',
+      'كلمات تستعجلك أو تدفعك إلى الدفع.',
+      'Words that rush you or push you to pay.',
+    ],
+  },
+  {
+    kind: 'address',
     title: ['La vraie adresse', 'العنوان الحقيقي', 'العنوان الحقيقي', 'The real address'],
     text: [
-      'La partie du lien qui décide de sa destination est en gras. Le lien n’est jamais ouvert.',
-      'الجزء اللي كيحدد فين غادي يديك اللينك كيبان غليظ. اللينك ما كيتفتحش.',
-      'يظهر بخط عريض الجزء الذي يحدد وجهة الرابط. لا يُفتح الرابط أبدًا.',
-      'The part of a link that decides where it leads is set in bold. The link is never opened.',
-    ],
-  },
-  {
-    title: ['Reste sur votre appareil', 'كيبقى فجهازك', 'يبقى على جهازك', 'Stays on your device'],
-    text: [
-      'Messages, captures et QR codes sont lus dans votre navigateur. Rien n’est envoyé.',
-      'الميساجات والتصاور وكود QR كيتقراو فالمتصفح. ما كيتصيفط والو.',
-      'تُقرأ الرسائل والصور ورموز QR في متصفحك. لا يُرسل شيء.',
-      'Messages, screenshots and QR codes are read in your browser. Nothing is sent.',
+      'Le site où mène le lien est en gras. AMAN ne l’ouvre jamais.',
+      'الموقع اللي غادي يديك ليه اللينك مكتوب بالغليظ. أمان ما كيفتحوش.',
+      'الموقع الذي يقود إليه الرابط مكتوب بخط عريض. لا يفتحه أمان أبدًا.',
+      'The site a link leads to is in bold. AMAN never opens it.',
     ],
   },
 ]
-const facts: Words[] = [
-  ['Sans compte', 'بلا حساب', 'بلا حساب', 'No account'],
-  ['Sans envoi', 'بلا إرسال', 'بلا رفع', 'No upload'],
-  ['Sans historique', 'بلا أرشيف', 'بلا سجل', 'No history'],
-]
-function Shows() {
+function Key() {
   const t = useWords()
   const locale = useContext(Language)
-  const specimens = [
-    <Marked text={examples[1].text[locale]} mode="message" />,
-    <Marked text="https://jobs.example@offers.example" mode="link" />,
-    <ul className="facts">
-      {facts.map((fact, i) => (
-        <li key={i}>{t(...fact)}</li>
-      ))}
-    </ul>,
-  ]
   return (
-    <section className="shows wrap">
+    <section className="key wrap">
       <h2>{t('Ce que montre une analyse', 'شنو كيبيّن الفحص', 'ما يُظهره الفحص', 'What a check shows')}</h2>
-      {shows.map((show, i) => (
-        <article className="show" key={i}>
-          <div>
-            <h3>{t(...show.title)}</h3>
-            <p>{t(...show.text)}</p>
-          </div>
-          <div className="specimen">{specimens[i]}</div>
-        </article>
-      ))}
+      <div className="split">
+        <div className="evidence">
+          <Marked text={examples[1].text[locale] + ' https://bank.example@verify.example'} mode="message" />
+        </div>
+        <ul className="reasons">
+          {key.map((mark) => (
+            <li key={mark.kind} data-kind={mark.kind}>
+              <b>{t(...mark.title)}</b>
+              {t(...mark.text)}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
 }
@@ -739,9 +726,9 @@ function Scanner() {
           edit={() => backToEditor(false)}
         />
       ) : (
-        <>
+        <div className="tool wrap">
           <div
-            className="scan wrap"
+            className="scan"
             role="group"
             aria-label={t(
               'Que voulez-vous vérifier ?',
@@ -900,16 +887,20 @@ function Scanner() {
                 <>
                   {text ? (
                     <button className="paste" onClick={() => reset(mode)}>
+                      <X />
                       {t('Effacer', 'مسح', 'مسح', 'Clear')}
                     </button>
                   ) : (
                     <button className="paste" onClick={paste}>
+                      <ClipboardPaste />
                       {t('Coller', 'لسق', 'لصق', 'Paste')}
                     </button>
                   )}
-                  <span className={'limit' + (text.length > LIMIT ? ' over' : '')} dir="ltr">
-                    {text.length} / {LIMIT}
-                  </span>
+                  {text.length > LIMIT * 0.8 && (
+                    <span className={'limit' + (text.length > LIMIT ? ' over' : '')} dir="ltr">
+                      {text.length} / {LIMIT}
+                    </span>
+                  )}
                 </>
               )}
               <button className="primary" ref={send} disabled={busy || text.length > LIMIT} onClick={run}>
@@ -947,7 +938,7 @@ function Scanner() {
             )}
             <Privacy />
           </div>
-        </>
+        </div>
       )}
     </div>
   )
@@ -981,14 +972,12 @@ function Guides({ home = false }: { home?: boolean }) {
                   onClick={() => set(shown ? undefined : i)}
                 >
                   <span className="name">{t(...g.title)}</span>
-                  <small>{t(...g.tag)}</small>
+                  <small>{t(...g.summary)}</small>
                   <Plus className="toggle" />
                 </button>
               </Title>
-              {!home && <p className="lead">{t(...g.summary)}</p>}
               <div className="more" id={id + i} inert={!shown}>
                 <div>
-                  {home && <p>{t(...g.summary)}</p>}
                   <Tip>
                     <p>{t(...g.tip)}</p>
                   </Tip>
@@ -1028,7 +1017,7 @@ function Home() {
         <Scanner />
       </section>
       <div className="after sheet">
-        <Shows />
+        <Key />
         <Guides home />
       </div>
     </>
@@ -1055,64 +1044,70 @@ function Trade() {
           }
         }}
       />
-      {questions.map((q, i) => (
-        <div className="question" role="group" aria-label={t(...q)} key={i}>
-          <p>{t(...q)}</p>
-          <div className="pair">
-            {[true, false].map((ok) => (
-              <button
-                key={String(ok)}
-                aria-pressed={answers[i] === ok}
-                onClick={() => {
-                  const next = answers.slice()
-                  next[i] = ok
-                  set(next)
-                }}
-              >
-                {ok
-                  ? t('Oui', 'إيه', 'نعم', 'Yes')
-                  : t('Non ou incertain', 'لا أو ما متأكدش', 'لا أو غير متأكد', 'No or unsure')}
-              </button>
-            ))}
-          </div>
+      <div className="split">
+        <div>
+          {questions.map((q, i) => (
+            <div className="question" role="group" aria-label={t(...q)} key={i}>
+              <p>{t(...q)}</p>
+              <div className="pair">
+                {[true, false].map((ok) => (
+                  <button
+                    key={String(ok)}
+                    aria-pressed={answers[i] === ok}
+                    onClick={() => {
+                      const next = answers.slice()
+                      next[i] = ok
+                      set(next)
+                    }}
+                  >
+                    {ok
+                      ? t('Oui', 'إيه', 'نعم', 'Yes')
+                      : t('Non ou incertain', 'لا أو ما متأكدش', 'لا أو غير متأكد', 'No or unsure')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
-      <Tip
-        live
-        icon={missing.length ? TriangleAlert : done ? CircleCheck : undefined}
-        tone={missing.length ? 'warn' : done ? 'ok' : 'plain'}
-      >
-        <p>
-          {missing.length
-            ? t(
-                'Suspendez la transaction. Vérifiez chaque point marqué « Non ou incertain » avant de continuer.',
-                'وقف المعاملة وتأكد من كل حاجة جاوبتي عليها بلا ولا ما متأكدش.',
-                'أوقف المعاملة وتحقق من كل بند أجبته بلا أو غير متأكد.',
-                'Pause the transaction. Verify each item marked “No or unsure” before proceeding.',
-              )
-            : done
-              ? t(
-                  'Les trois points sont vérifiés selon vos réponses. Cela ne garantit pas la fiabilité de l’offre.',
-                  'حسب الأجوبة ديالك تأكدتي من التلاتة. هادشي ما كيضمنش بلي العرض مضمون.',
-                  'اكتملت البنود الثلاثة حسب إجاباتك. هذا لا يضمن موثوقية العرض.',
-                  'You confirmed all three checks. That does not guarantee the offer is legitimate.',
-                )
-              : t(
-                  'Répondez aux trois questions avant de vous engager.',
-                  'جاوب على تلاتة ديال الأسئلة قبل أي قرار.',
-                  'أجب عن الأسئلة الثلاثة قبل اتخاذ قرار.',
-                  'Answer all three questions before you commit.',
-                )}
-        </p>
-      </Tip>
-      <div className="actions">
-        <button className="text" onClick={() => set([])}>
-          <RotateCcw />
-          {t('Recommencer', 'عاود', 'ابدأ مجددًا', 'Start over')}
-        </button>
-        <a href="#sos" className="text">
-          {t('J’ai déjà payé', 'راه خلصت', 'دفعت بالفعل', 'I already paid')}
-        </a>
+        <aside>
+          <Tip
+            live
+            icon={missing.length ? TriangleAlert : done ? CircleCheck : undefined}
+            tone={missing.length ? 'warn' : done ? 'ok' : 'plain'}
+          >
+            <p>
+              {missing.length
+                ? t(
+                    'Suspendez la transaction. Vérifiez chaque point marqué « Non ou incertain » avant de continuer.',
+                    'وقف المعاملة وتأكد من كل حاجة جاوبتي عليها بلا ولا ما متأكدش.',
+                    'أوقف المعاملة وتحقق من كل بند أجبته بلا أو غير متأكد.',
+                    'Pause the transaction. Verify each item marked “No or unsure” before proceeding.',
+                  )
+                : done
+                  ? t(
+                      'Les trois points sont vérifiés selon vos réponses. Cela ne garantit pas la fiabilité de l’offre.',
+                      'حسب الأجوبة ديالك تأكدتي من التلاتة. هادشي ما كيضمنش بلي العرض مضمون.',
+                      'اكتملت البنود الثلاثة حسب إجاباتك. هذا لا يضمن موثوقية العرض.',
+                      'You confirmed all three checks. That does not guarantee the offer is legitimate.',
+                    )
+                  : t(
+                      'Répondez aux trois questions avant de vous engager.',
+                      'جاوب على تلاتة ديال الأسئلة قبل أي قرار.',
+                      'أجب عن الأسئلة الثلاثة قبل اتخاذ قرار.',
+                      'Answer all three questions before you commit.',
+                    )}
+            </p>
+          </Tip>
+          <div className="actions">
+            <button className="text" onClick={() => set([])}>
+              <RotateCcw />
+              {t('Recommencer', 'عاود', 'ابدأ مجددًا', 'Start over')}
+            </button>
+            <a href="#sos" className="text">
+              {t('J’ai déjà payé', 'راه خلصت', 'دفعت بالفعل', 'I already paid')}
+            </a>
+          </div>
+        </aside>
       </div>
     </article>
   )
@@ -1216,46 +1211,48 @@ function Family() {
   const done = answers[index] !== undefined
   const tip = t(...guides[item.guide].tip)
   return (
-    <article className="panel wrap family">
-      <div className="steps">
-        {quiz.map((_, i) => (
-          <span key={i} className={i <= index ? 'filled' : ''} />
-        ))}
+    <article className="panel wrap family split">
+      <div>
+        <p className="steps">
+          {quiz.map((_, i) => (
+            <span key={i} className={i <= index ? 'filled' : ''} />
+          ))}
+          {t('Question', 'السؤال', 'السؤال', 'Question')} {index + 1} / {quiz.length}
+        </p>
+        <h2>{t(...item.question)}</h2>
       </div>
-      <small>
-        {t('Question', 'السؤال', 'السؤال', 'Question')} {index + 1} / {quiz.length}
-      </small>
-      <h2>{t(...item.question)}</h2>
-      {item.options.map((o, i) => {
-        const right = done && i === item.correct
-        const wrong = !right && answers[index] === i
-        return (
-          <button
-            disabled={done}
-            className={'option ' + (right ? 'right' : wrong ? 'wrong' : '')}
-            key={i}
-            onClick={() => answer([...answers, i])}
-          >
-            <b>{'AB'[i]}</b>
-            {t(...o)}
-            {right && <Check />}
-            {wrong && <X />}
-          </button>
-        )
-      })}
-      {done && (
-        <>
-          <Tip live>
-            <p>{tip}</p>
-          </Tip>
-          <div className="actions">
-            <Share key={index} text={tip} />
-            <button className="primary" onClick={() => set(index + 1)}>
-              {t('Continuer', 'كمّل', 'متابعة', 'Continue')}
+      <div>
+        {item.options.map((o, i) => {
+          const right = done && i === item.correct
+          const wrong = !right && answers[index] === i
+          return (
+            <button
+              disabled={done}
+              className={'option ' + (right ? 'right' : wrong ? 'wrong' : '')}
+              key={i}
+              onClick={() => answer([...answers, i])}
+            >
+              <b>{'AB'[i]}</b>
+              {t(...o)}
+              {right && <Check />}
+              {wrong && <X />}
             </button>
-          </div>
-        </>
-      )}
+          )
+        })}
+        {done && (
+          <>
+            <Tip live>
+              <p>{tip}</p>
+            </Tip>
+            <div className="actions">
+              <Share key={index} text={tip} />
+              <button className="primary" onClick={() => set(index + 1)}>
+                {t('Continuer', 'كمّل', 'متابعة', 'Continue')}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </article>
   )
 }
@@ -1263,6 +1260,8 @@ function Rescue() {
   const t = useWords()
   const [choice, select] = useState(0)
   const [done, set] = useState<string[]>([])
+  const steps = rescue[choice].steps.map((step, i) => ({ id: choice + '-' + i, step }))
+  const count = steps.filter(({ id }) => done.includes(id)).length
   return (
     <article className="panel wrap rescue">
       <Segments
@@ -1272,28 +1271,42 @@ function Rescue() {
         value={choice}
         onChange={select}
       />
-      {rescue[choice].steps.map((v, i) => {
-        const id = choice + '-' + i
-        return (
-          <label className="step" key={id}>
-            <input
-              type="checkbox"
-              checked={done.includes(id)}
-              onChange={(e) => set(e.target.checked ? [...done, id] : done.filter((v) => v !== id))}
+      <div className="split">
+        <div>
+          {steps.map(({ id, step }) => (
+            <label className="step" key={id}>
+              <input
+                type="checkbox"
+                checked={done.includes(id)}
+                onChange={(e) => set(e.target.checked ? [...done, id] : done.filter((v) => v !== id))}
+              />
+              <span>{t(...step)}</span>
+            </label>
+          ))}
+        </div>
+        <aside>
+          <div className="tally">
+            <b>{t('Étapes faites', 'الخطوات اللي درتي', 'الخطوات المنجزة', 'Steps done')}</b>
+            <bdi dir="ltr">
+              {count} / {steps.length}
+            </bdi>
+            <progress
+              aria-label={t('Étapes faites', 'الخطوات اللي درتي', 'الخطوات المنجزة', 'Steps done')}
+              value={count}
+              max={steps.length}
             />
-            <span>{t(...v)}</span>
-          </label>
-        )
-      })}
-      <div className="actions">
-        <a href={source} target="_blank" rel="noreferrer" className="text">
-          {t('Guide anti-hameçonnage', 'دليل ضد التصيد', 'دليل مكافحة التصيد', 'Phishing guide')}
-          <ExternalLink />
-        </a>
-        <button className="text" onClick={() => set([])}>
-          <RotateCcw />
-          {t('Réinitialiser', 'عاود', 'إعادة الضبط', 'Reset')}
-        </button>
+          </div>
+          <div className="actions">
+            <button className="text" onClick={() => set([])}>
+              <RotateCcw />
+              {t('Réinitialiser', 'عاود', 'إعادة الضبط', 'Reset')}
+            </button>
+            <a href={source} target="_blank" rel="noreferrer" className="text">
+              {t('Guide anti-hameçonnage', 'دليل ضد التصيد', 'دليل مكافحة التصيد', 'Phishing guide')}
+              <ExternalLink />
+            </a>
+          </div>
+        </aside>
       </div>
     </article>
   )
@@ -1302,45 +1315,53 @@ function Details() {
   const t = useWords()
   return (
     <article className="panel wrap details">
-      <h2>
-        {t(
-          'Ce qui reste sur votre appareil',
-          'شنو كيبقى فجهازك',
-          'ما يبقى على جهازك',
-          'What stays on your device',
-        )}
-      </h2>
-      <p>
-        {t(
-          'Les textes, captures et QR codes sont traités dans votre navigateur. AMAN ne stocke aucun historique de vos analyses. Seuls la langue et le thème choisis sont enregistrés.',
-          'الميساجات والتصاور وكود QR كيتقراو فالمتصفح. أمان ما كيخبي حتى فحص، كيحفظ غير اللغة والوضع اللي اخترتي.',
-          'تعالج النصوص والصور ورموز QR في متصفحك. لا يحتفظ أمان بسجل الفحوصات، ويحفظ فقط اللغة ومظهر الواجهة.',
-          'AMAN checks messages, images and QR codes in your browser. It saves only your language and theme, never your scan history.',
-        )}
-      </p>
-      <p>
-        {t(
-          'Masquez les données sensibles avant l’analyse. Le bouton Coller lit le presse-papiers à votre demande. Copier le conseil y place uniquement un conseil générique.',
-          'خبي المعلومات الحساسة قبل الفحص. زر لصق كيقرا اللي نسختي غير ملي كتضغط عليه. نسخ النصيحة كينسخ غير نصيحة عامة.',
-          'أخفِ البيانات الحساسة أولًا. يقرأ زر اللصق الحافظة بطلبك، وينسخ زر النصيحة إرشادًا عامًا فقط.',
-          'Remove sensitive details first. Paste reads your clipboard only on request. Copy advice copies general guidance without your message.',
-        )}
-      </p>
-      <h2>
-        {t('Comment lire les résultats', 'كيفاش تفهم النتيجة', 'فهم النتائج', 'Understanding the results')}
-      </h2>
-      <p>
-        {t(
-          'Des règles recherchent des formulations et des indices dans les adresses. Les liens ne sont pas visités. Il n’y a ni recherche de réputation en direct ni vérification d’identité. La lecture automatique des images peut être incomplète.',
-          'قواعد كيقلبو على كلمات وعلامات فالروابط بلا ما يفتحوها. ما كاينش بحث مباشر على السمعة ولا تأكيد الهوية. القراءة ديال الصور تقدر تكون ناقصة.',
-          'تبحث القواعد عن عبارات وعلامات في العناوين دون فتح الروابط. لا يوجد فحص مباشر للسمعة أو الهوية. قد تكون قراءة الصور ناقصة.',
-          'AMAN checks phrases and web addresses against a set of rules. It does not open links or check live reputation. Image recognition can make mistakes.',
-        )}
-      </p>
-      <p>{t(...caution)}</p>
-      <a className="text" href="https://github.com/walidchy/aman" rel="noreferrer" target="_blank">
-        GitHub <ExternalLink />
-      </a>
+      <section>
+        <h2>
+          {t(
+            'Ce qui reste sur votre appareil',
+            'شنو كيبقى فجهازك',
+            'ما يبقى على جهازك',
+            'What stays on your device',
+          )}
+        </h2>
+        <div>
+          <p>
+            {t(
+              'Les textes, captures et QR codes sont traités dans votre navigateur. AMAN ne stocke aucun historique de vos analyses. Seuls la langue et le thème choisis sont enregistrés.',
+              'الميساجات والتصاور وكود QR كيتقراو فالمتصفح. أمان ما كيخبي حتى فحص، كيحفظ غير اللغة والوضع اللي اخترتي.',
+              'تعالج النصوص والصور ورموز QR في متصفحك. لا يحتفظ أمان بسجل الفحوصات، ويحفظ فقط اللغة ومظهر الواجهة.',
+              'AMAN checks messages, images and QR codes in your browser. It saves only your language and theme, never your scan history.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Masquez les données sensibles avant l’analyse. Le bouton Coller lit le presse-papiers à votre demande. Copier le conseil y place uniquement un conseil générique.',
+              'خبي المعلومات الحساسة قبل الفحص. زر لصق كيقرا اللي نسختي غير ملي كتضغط عليه. نسخ النصيحة كينسخ غير نصيحة عامة.',
+              'أخفِ البيانات الحساسة أولًا. يقرأ زر اللصق الحافظة بطلبك، وينسخ زر النصيحة إرشادًا عامًا فقط.',
+              'Remove sensitive details first. Paste reads your clipboard only on request. Copy advice copies general guidance without your message.',
+            )}
+          </p>
+        </div>
+      </section>
+      <section>
+        <h2>
+          {t('Comment lire les résultats', 'كيفاش تفهم النتيجة', 'فهم النتائج', 'Understanding the results')}
+        </h2>
+        <div>
+          <p>
+            {t(
+              'Des règles recherchent des formulations et des indices dans les adresses. Les liens ne sont pas visités. Il n’y a ni recherche de réputation en direct ni vérification d’identité. La lecture automatique des images peut être incomplète.',
+              'قواعد كيقلبو على كلمات وعلامات فالروابط بلا ما يفتحوها. ما كاينش بحث مباشر على السمعة ولا تأكيد الهوية. القراءة ديال الصور تقدر تكون ناقصة.',
+              'تبحث القواعد عن عبارات وعلامات في العناوين دون فتح الروابط. لا يوجد فحص مباشر للسمعة أو الهوية. قد تكون قراءة الصور ناقصة.',
+              'AMAN checks phrases and web addresses against a set of rules. It does not open links or check live reputation. Image recognition can make mistakes.',
+            )}
+          </p>
+          <p>{t(...caution)}</p>
+          <a className="text" href="https://github.com/walidchy/aman" rel="noreferrer" target="_blank">
+            GitHub <ExternalLink />
+          </a>
+        </div>
+      </section>
     </article>
   )
 }
@@ -1403,12 +1424,6 @@ function Sub({ page }: { page: Exclude<Page, 'scan'> }) {
       </div>
       <div className="sheet">
         <View />
-        <div className="wrap">
-          <a className="back text" href="#scan">
-            <ChevronLeft />
-            {t('Retour à l’analyse', 'رجع للفحص', 'العودة للفحص', 'Back to scanner')}
-          </a>
-        </div>
       </div>
     </section>
   )

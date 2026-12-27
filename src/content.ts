@@ -53,10 +53,10 @@ export const signals: Record<Signal, Words> = {
     'A shortened link hides the destination. AMAN does not follow redirects.',
   ],
   mask: [
-    'Le texte avant le signe @ peut cacher le vrai site. Lisez le nom d’hôte ci-dessous.',
-    'داكشي اللي قبل @ يقدر يخبي الموقع الحقيقي. شوف الاسم لتحت.',
-    'ما قبل علامة @ قد يخفي الموقع الحقيقي. راجع اسم المضيف أدناه.',
-    'Text before the @ can hide the actual destination. Check the domain name.',
+    'Le texte avant le signe @ peut cacher le vrai site. Lisez le nom en gras.',
+    'داكشي اللي قبل @ يقدر يخبي الموقع الحقيقي. شوف الاسم اللي بالغليظ.',
+    'ما قبل علامة @ قد يخفي الموقع الحقيقي. راجع الاسم المكتوب بخط عريض.',
+    'Text before the @ can hide the actual destination. Read the name in bold.',
   ],
   plain: [
     'Le lien utilise HTTP sans chiffrement. N’y saisissez aucune information.',
@@ -160,10 +160,9 @@ export const examples: { name: Words; text: Words }[] = [
     ],
   },
 ]
-export const guides: { title: Words; tag: Words; summary: Words; tip: Words; url?: string }[] = [
+export const guides: { title: Words; summary: Words; tip: Words; url?: string }[] = [
   {
     title: ['La fausse amende', 'غرامة مزيّفة', 'غرامة وهمية', 'Fake traffic fines'],
-    tag: ['SMS', 'ميساج', 'رسالة نصية', 'Text messages'],
     summary: [
       'Un SMS exige le paiement immédiat d’une infraction routière.',
       'ميساج كيطلب منك تخلص مخالفة السير دابا.',
@@ -180,7 +179,6 @@ export const guides: { title: Words; tag: Words; summary: Words; tip: Words; url
   },
   {
     title: ['Le faux conseiller', 'مستشار بنكي مزيّف', 'موظف البنك المزيّف', 'Bank impersonation'],
-    tag: ['Banque', 'البنك', 'البنك', 'Phone calls'],
     summary: [
       'Un appelant demande votre code pour annuler un débit.',
       'شي واحد كيطلب الكود باش يلغي اقتطاع من حسابك.',
@@ -196,7 +194,6 @@ export const guides: { title: Words; tag: Words; summary: Words; tip: Words; url
   },
   {
     title: ['Le colis bloqué', 'الكولي المحبوس', 'الطرد العالق', 'Missed deliveries'],
-    tag: ['Livraison', 'التوصيل', 'التوصيل', 'Parcels'],
     summary: [
       'Un petit supplément semble nécessaire pour libérer votre colis.',
       'كيطلبو شوية دالفلوس باش يطلقو ليك الكولي.',
@@ -217,7 +214,6 @@ export const guides: { title: Words; tag: Words; summary: Words; tip: Words; url
       'انتحال بوابة الدعم',
       'Fake benefits portal',
     ],
-    tag: ['Web', 'مواقع', 'مواقع', 'Websites'],
     summary: [
       'Une copie du portail demande une pièce d’identité et des données bancaires.',
       'نسخة من الموقع كاتطلب البطاقة الوطنية ومعلومات البنك.',
@@ -234,7 +230,6 @@ export const guides: { title: Words; tag: Words; summary: Words; tip: Words; url
   },
   {
     title: ['Le loyer en avance', 'تسبيق الكرا', 'إيجار مقدّم', 'Rental deposits'],
-    tag: ['Location', 'الكرا', 'الإيجار', 'Housing'],
     summary: [
       'Le propriétaire réclame un acompte avant la première visite.',
       'مول الدار باغي تسبيق قبل ما تشوفها.',
@@ -250,7 +245,6 @@ export const guides: { title: Words; tag: Words; summary: Words; tip: Words; url
   },
   {
     title: ['Le poste garanti', 'خدمة مضمونة', 'الوظيفة المضمونة', 'Guaranteed jobs'],
-    tag: ['Emploi', 'خدمة', 'توظيف', 'Employment'],
     summary: [
       'Un recruteur promet un poste contre des frais de dossier.',
       'كيواعدوك بالخدمة مقابل مصاريف التسجيل.',

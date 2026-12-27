@@ -272,3 +272,24 @@ test('a copied tip is reset on language change and clipboard denial has a fallba
   await expect(copy.locator('textarea')).toBeVisible()
   await expect(copy.locator('textarea')).not.toHaveValue(/livraison\.example/)
 })
+test('the whole scanner and the first reasons fit on a small laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  for (const lang of [3, 0, 1, 2]) {
+    await page.selectOption('.language select', String(lang))
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('.scan .primary')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.samples')).toBeInViewport({ ratio: 1 })
+    await page.locator('.samples button').first().click()
+    await page.locator('.scan .primary').click()
+    await expect(page.locator('.result .msg')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.result .reasons li').first()).toBeInViewport({ ratio: 1 })
+    await page.locator('.sectionHead button').nth(1).click()
+  }
+})
+test('the counter appears only when a message comes close to the limit', async ({ page }) => {
+  const field = page.locator('.field textarea')
+  await field.fill('A short message')
+  await expect(page.locator('.limit')).toHaveCount(0)
+  await field.fill('x'.repeat(3600))
+  await expect(page.locator('.limit')).toHaveText('3600 / 4000')
+})
