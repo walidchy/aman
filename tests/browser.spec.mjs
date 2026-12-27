@@ -12,16 +12,16 @@ test('a check sends no requests, persists no content and shares only advice', as
   await page.locator('.field textarea').fill(text)
   await page.locator('.scan .primary').click()
   await expect(page.locator('.verdict h2')).toHaveText('High risk')
-  await expect(page.locator('html')).toHaveAttribute('data-tone', 'stop')
+  await expect(page.locator('.result')).toHaveClass(/stop/)
   await expect(page.locator('.hosts code')).toHaveText('private.example')
-  await expect(page.locator('.msg')).toHaveText(text)
-  await expect(page.locator('.msg mark')).toHaveText([
+  await expect(page.locator('.result .msg')).toHaveText(text)
+  await expect(page.locator('.result .msg mark')).toHaveText([
     'Urgent',
     'payez',
     '20 DH',
     text.slice(text.indexOf('https')),
   ])
-  await expect(page.locator('.msg .host')).toHaveText('private.example')
+  await expect(page.locator('.result .msg .host')).toHaveText('private.example')
   await page.locator('.summary .copy button').click()
   await expect(page.locator('.summary .copy button')).toHaveText('Advice copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toContain('private')
@@ -141,7 +141,7 @@ test('theme persists without saving the draft and switching language keeps the r
   const chrome = page.locator('meta[name="theme-color"]')
   await page.locator('.theme').click()
   await expect(html).toHaveAttribute('data-theme', 'night')
-  await expect(chrome).toHaveAttribute('content', '#16154a')
+  await expect(chrome).toHaveAttribute('content', '#081d62')
   await page.reload()
   await expect(html).toHaveAttribute('data-theme', 'night')
   await page.locator('.theme').click()
@@ -150,8 +150,7 @@ test('theme persists without saving the draft and switching language keeps the r
   await page.locator('textarea').press('Control+Enter')
   await expect(page.locator('.affected')).toHaveText(['bit.ly', 'bit.ly'])
   await expect(page.locator('.verdict h2')).toBeFocused()
-  // The browser's own bar takes the colour of the verdict.
-  await expect(chrome).toHaveAttribute('content', '#ffac52')
+  await expect(page.locator('.result')).toHaveClass(/check/)
   await page.selectOption('select', '2')
   await expect(page.locator('.verdict h2')).toHaveText('يحتاج إلى تحقق')
   await page.locator('.result button').first().click()
@@ -167,7 +166,7 @@ test('theme persists without saving the draft and switching language keeps the r
   await page.route(/assets\/index-.*\.js$/, (route) => route.abort())
   await page.reload()
   await expect(html).toHaveAttribute('data-theme', 'light')
-  await expect(chrome).toHaveAttribute('content', '#fcea44')
+  await expect(chrome).toHaveAttribute('content', '#0b2a8c')
 })
 test('the highlight sits on the chosen option in both reading directions', async ({ page }) => {
   const offset = async (group) => {

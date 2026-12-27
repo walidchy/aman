@@ -2,6 +2,6 @@
 try {
   if (localStorage.getItem('aman.theme') === 'night') {
     document.documentElement.dataset.theme = 'night'
-    document.querySelector('meta[name="theme-color"]').content = '#16154a'
+    document.querySelector('meta[name="theme-color"]').content = '#081d62'
   }
 } catch {}
