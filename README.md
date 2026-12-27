@@ -4,26 +4,26 @@ Check a suspicious message before you reply, click or pay. AMAN reads it in your
 
 [Try AMAN](https://walidchyboub.com/demos/aman/) · [Project walkthrough](https://walidchyboub.com/projects/aman/)
 
-![A delivery message is scanned. The page turns from yellow to coral, and the payment words, the hurry and the address are marked one after the other.](docs/scan.gif)
+![A delivery message is scanned. The tiles behind the page turn from cobalt to red, spreading out from the button, and the report opens with each warning marked in the message.](docs/scan.webp)
 
 <p>
-  <img src="docs/aman.webp" width="49%" alt="The scanner on a yellow page: a headline, a box to paste a message into and three practice examples" />
+  <img src="docs/aman.webp" width="49%" alt="The scanner in front of a wall of glazed cobalt tiles: a large headline and a box to paste a message into" />
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/night.webp" />
-    <img src="docs/report.webp" width="49%" alt="A high-risk report. The message is shown with each warning marked in its own colour, next to the list of reasons" />
+    <img src="docs/report.webp" width="49%" alt="A high-risk report. The tiles are red, three stars are filled and the marked message starts below" />
   </picture>
 </p>
 <p>
-  <img src="docs/payments.webp" width="24%" alt="Payments, in orange: three questions to answer before paying" />
-  <img src="docs/guide.webp" width="24%" alt="Scam guide, in blue: six situations, one of them opened in place" />
-  <img src="docs/quiz.webp" width="24%" alt="Quiz, in green, shown in French: a wrong and a right answer with the advice to remember" />
-  <img src="docs/help.webp" width="24%" alt="Get help, in coral: a checklist for someone who already paid" />
+  <img src="docs/payments.webp" width="24%" alt="Payments: questions to answer before paying" />
+  <img src="docs/guide.webp" width="24%" alt="Scam guide: common situations that open in place" />
+  <img src="docs/quiz.webp" width="24%" alt="Quiz, shown in French" />
+  <img src="docs/help.webp" width="24%" alt="Get help: a checklist for someone who already paid" />
 </p>
 <p>
   <img src="docs/phone-home.webp" width="24%" alt="The scanner on a phone" />
   <img src="docs/phone-report.webp" width="24%" alt="A report on a phone" />
   <img src="docs/phone-arabic.webp" width="24%" alt="A report in Arabic, laid out from right to left" />
-  <img src="docs/phone-night.webp" width="24%" alt="A report in Darija with the night theme" />
+  <img src="docs/phone-night.webp" width="24%" alt="A report in Darija with the dark theme" />
 </p>
 
 ## Quick start
@@ -41,7 +41,7 @@ Open the local URL printed by Vite. No accounts, database, API keys or GPU are r
 
 ## Try a scenario
 
-Select **Delivery**, then **Scan now**. The page takes the colour of the verdict and the message comes back marked: payment words in orange, the hurry in yellow and the address in blue, with the real hostname in bold. Each mark matches a reason in the list below it, and AMAN suggests checking the original order. Switch languages to read the same result without scanning again. **Copy advice** copies only the guidance.
+Select **Delivery**, then **Scan now**. The tiles behind the page take the colour of the verdict and the message comes back marked: payment words and the hurry in amber, a request for a code in red and the address in blue, with the real hostname in bold. Each mark matches a reason in the list below it, and AMAN suggests checking the original order. Switch languages to read the same result without scanning again. **Copy advice** copies only the guidance.
 
 - **Scanner** accepts a message, web address, screenshot or QR code image. Correct extracted text before running a check.
 - **Payments** covers online shopping, rentals, job offers and banking. A missing check gives a concrete reason to pause.
@@ -59,9 +59,11 @@ Select **Delivery**, then **Scan now**. The page takes the colour of the verdict
 
 ## Design
 
-AMAN looks like a page someone has gone over with a set of highlighters. Each section has its own colour, a report takes the colour of its verdict, and a choice is shown as a highlight that slides to it. The night theme swaps the two: the colour becomes the lettering and the ink becomes the ground. Movement is left out when the system asks for reduced motion.
+AMAN is made in Morocco and stands in front of a wall of zellige, the glazed tilework of Fez. [The wall](src/wall.ts) is a WebGL2 fragment shader with no library behind it. It draws the eight-pointed stars, gives each tile its own lean, tone and ripple, and lights them with a lamp that leans toward the pointer. A verdict re-glazes the wall tile by tile from the button that asked for it: red for high risk, amber for a message to check, slate when no known sign is found. The star is also the logo, the risk scale and the key that ties each reason to its marks.
 
-Latin text is set in Atkinson Hyperlegible Next and Mono, a family from the Braille Institute that keeps similar characters such as l, I and 1 apart, which is what reading a web address needs. Arabic is set in Readex Pro. The three fonts are bundled under the SIL Open Font License.
+The wall draws only while something moves and stops when the page covers it. It stays still when the system asks for reduced motion, and a browser without WebGL2 shows a plain colour in its place. Titles sit on the glaze and everything to read or fill in sits on plain sheets, with a light and a dark theme.
+
+Latin text is set in Host Grotesk, Arabic and Darija in Alexandria, and web addresses in Geist Mono, where similar characters are easy to tell apart. The three fonts are bundled under the SIL Open Font License.
 
 ## Privacy and limitations
 
@@ -86,4 +88,4 @@ For standalone hosting, publish the contents of `dist/` on a static HTTPS server
 ## References
 
 - [Recognizing phishing attempts](https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams)
-- [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), [Atkinson Hyperlegible Mono](https://github.com/googlefonts/atkinson-hyperlegible-next-mono) and [Readex Pro](https://github.com/ThomasJockin/readexpro)
+- [Host Grotesk](https://github.com/Element-Type/HostGrotesk), [Alexandria](https://github.com/Gue3bara/Alexandria) and [Geist Mono](https://github.com/vercel/geist-font)
