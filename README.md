@@ -7,10 +7,10 @@ Check a suspicious message before you reply, click or pay. AMAN reads it in your
 ![A delivery message is scanned. The tiles behind the page turn from cobalt to red, spreading out from the button, and the report opens with each warning marked in the message.](docs/scan.webp)
 
 <p>
-  <img src="docs/aman.webp" width="49%" alt="The scanner in front of a wall of glazed cobalt tiles: a large headline and a box to paste a message into" />
+  <img src="docs/aman.webp" width="49%" alt="The scanner in front of a wall of glazed cobalt tiles: a headline and a box to paste a message into" />
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/night.webp" />
-    <img src="docs/report.webp" width="49%" alt="A high-risk report. The tiles are red, three stars are filled and the marked message starts below" />
+    <img src="docs/report.webp" width="49%" alt="A high-risk report. The tiles are red, three stars are filled and the marked message sits beside the reasons" />
   </picture>
 </p>
 <p>
@@ -81,7 +81,7 @@ npm run test:e2e
 npm run preview
 ```
 
-The browser suite checks local-only text analysis, the marked report, actual OCR, QR decoding, editing, the four additional sections, both reading directions and a 320 px layout in each language. Set `CHROMIUM_PATH` to use an installed Chromium binary. Run `npm run build` before browser tests to refresh the preview.
+The browser suite checks local-only text analysis, the marked report, actual OCR, QR decoding, editing, the four additional sections, both reading directions, a 320 px layout in each language and a scanner that fits on a 1280 × 720 laptop without scrolling. Set `CHROMIUM_PATH` to use an installed Chromium binary. Run `npm run build` before browser tests to refresh the preview.
 
 For standalone hosting, publish the contents of `dist/` on a static HTTPS server, keeping the `ocr/` directory and fonts. Serve the trained data as files without adding a second gzip transformation. For the portfolio, `npm run build:demo` creates `dist-demo/` for the fixed path `/demos/aman/`. The [portfolio refresh script](https://github.com/walidchy/Walid-Chyboub/blob/main/tools/aman.cjs) copies the bundle and captures the screenshots. Both builds include third-party notices.
 
