@@ -18,6 +18,30 @@ for (const input of [
 ]) {
   test('sensitive request ' + input, () => assert.ok(inspect(input).signals.includes('secret')))
 }
+// Darija as people write it on the phone, in Arabic letters.
+for (const [input, signal, level] of [
+  ['السلام عليكم معاك البنك، عطيني النمرة اللي جاتك فالميساج', 'secret', 'stop'],
+  ['عافاك قول ليا الأرقام لي وصلوك', 'secret', 'stop'],
+  ['حسابك البنكي تسد، دخل لهاد الرابط https://banque.example', 'rush', 'stop'],
+  ['البطاقة ديالك تحبسات، كليكي هنا https://cartes.example', 'rush', 'stop'],
+  ['دخل معلوماتك هنا قبل ما يتقطع عليك الدعم https://daam.example', 'card', 'stop'],
+  ['غلطت وصيفطت ليك التعبئة، رجعها ليا', 'pay', 'check'],
+])
+  test('a scam in Darija: ' + input.slice(0, 24), () => {
+    const report = inspect(input)
+    assert.ok(report.signals.includes(signal), report.signals.join())
+    assert.equal(report.level, level)
+  })
+for (const input of [
+  'صيفط ليا النمرة ديال خوك عافاك',
+  'الطرد ديالك وصل، دوز خودو من الحانوت',
+  'الطريق تسدات، دوز من لهيه',
+  'عطيني الرقم ديال الدار',
+  'قبل ما نتلاقاو هضر معايا',
+])
+  test('everyday Darija stays unmarked: ' + input.slice(0, 20), () =>
+    assert.equal(inspect(input).level, 'unknown'),
+  )
 test('no safety promise about ordinary conversation or HTTPS', () => {
   assert.equal(inspect('On se retrouve devant la gare ?').level, 'unknown')
   assert.equal(inspect('https://shop.example', 'link').level, 'check')
