@@ -21,4 +21,4 @@ const notices = bundled.map((name) => {
 notices.push(
   'English, French and Arabic traineddata from @tesseract.js-data/eng, @tesseract.js-data/fra and @tesseract.js-data/ara (1.0.0), https://github.com/naptha/tessdata. Tesseract language data is distributed under the Apache License 2.0 reproduced above.',
 )
-writeFileSync((process.argv[2] ?? 'dist') + '/THIRD_PARTY.txt', notices.join('\n\n').replace(/[ \t]+$/gm,''))
+writeFileSync((process.argv[2] ?? 'dist') + '/THIRD_PARTY.txt', notices.join('\n\n').replace(/[ \t]+$/gm, ''))
